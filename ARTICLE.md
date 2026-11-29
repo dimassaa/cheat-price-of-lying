@@ -7,8 +7,9 @@ the committed smoke artifacts are scaled and are not the final campaign.*
 
 In the ruled two-player 52-card game of Cheat we measure what lying costs. We
 simulate **{{K}}** policy cells: an 11-point conditional lie rate
-(`lambda_param`) crossed with six suspicion thresholds (`tau`) and six opponent
-policies (O1 and O2 are tau-independent), **{{N_GAMES}}** games per cell on
+(`lambda_param`) crossed with six suspicion levels (`tau`, the belief about
+the opponent's lie rate, with the decision threshold fixed at `tau_0 = 0.50`)
+and six opponent policies (O1 and O2 are tau-independent), **{{N_GAMES}}** games per cell on
 shared deals, with 95% confidence intervals. Moving the lie rate by a
 normalised 0.2 away from the grid optimum costs **{{C_OVER}} mb**/game when
 over-lying and **{{C_UNDER}} mb**/game when under-lying; the pooled asymmetry
@@ -66,8 +67,9 @@ reported with agree/disagree.
 
 The abstraction (9 cards and forgotten public reveals); the one-sided gap; the
 penalty card; the cap (measured mass and play length); the restricted
-best-response class; the stated-pool challenge heuristic; no human data; and
-the fact that a lower bound is not a closeness result.
+best-response class; the one-line belief posterior for the challenge (a
+hypergeometric availability model, not an exact belief over hand shapes); no
+human data; and the fact that a lower bound is not a closeness result.
 
 ## 8. Reproducibility
 

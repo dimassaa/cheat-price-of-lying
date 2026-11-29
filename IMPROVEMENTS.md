@@ -2,13 +2,14 @@
 
 Tracked, never gitignored. Each item is a real deferral, not a silent drop.
 
-1. **Challenge heuristic calibration (critical).** The frozen stated-pool
-   formula makes full-game threshold opponents call almost always; the cells
-   stall at the cap. The spec's own pilot expectation (lambda* near 0.1, low cap
-   mass) does not reproduce. A spec revision should define the posterior as
-   the probability the opponent holds and chooses `k` cards of the claimed
-   rank given the observed pre-play hand size, or report the stalling result as
-   the finding. No code-side fix is made here because the formula is frozen.
+1. **Challenge belief (resolved formula, open gate).** Revision 5 replaces
+   the combinatorial prior with the belief posterior and fixes the responder /
+   `u` accounting defects. The smoke gate still fails G1, G2 and G4: with
+   `N = u` at the opening, `P(false) = lambda_hat`, so every `tau >= 0.50`
+   calls every possible claim; always-call O2 then stalls at the cap. This is
+   a design-level result for the controller (the allowed knobs are `tau_0`,
+   the `m_r`/`N` accounting and the suspicion grid), not a code tweak. The
+   campaign is blocked until a gate cycle passes.
 2. **tau_abs bisection.** The spec asks for an 8-step 2,000-game bisection to
    turn the projected challenge frequency into a threshold. Phase A uses the
    frequency directly and `tau_g` as the nearest grid tau. Implement before the

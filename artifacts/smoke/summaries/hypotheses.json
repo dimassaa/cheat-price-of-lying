@@ -1,161 +1,180 @@
 {
   "H1": {
-    "ci_hi": 61.11111111111112,
-    "ci_lo": 0.0,
-    "decision": "not supported (corner lambda*)",
-    "delta": 0.0,
-    "estimand": "D(tau) = 1000*(0.2/(2*delta))*(C(lambda*+delta)-C(lambda*-delta))",
-    "method": "corner: one-sided descriptive, no pooled test",
+    "ci_hi": 2.3684757858670005e-15,
+    "ci_lo": -31.481481481481477,
+    "decision": "not supported",
+    "delta": {
+      "0.2": 0.1,
+      "0.35": 0.1,
+      "0.5": 0.1,
+      "0.65": 0.1,
+      "0.8": 0.1,
+      "0.95": 0.1
+    },
+    "estimand": "mean over tau of D(tau)",
+    "method": "paired block bootstrap, 10,000 resamples",
     "n": 3,
-    "one_sided": true,
+    "one_sided": false,
     "p": null,
     "per_tau": [
       {
-        "D_mb": 33.33333333333334,
-        "delta": 0.0,
-        "lambda_star": 0.0,
-        "one_sided": true,
+        "D_mb": -19.44444444444444,
+        "c_over_mb": 2.7777777777777772,
+        "c_under_mb": 22.222222222222218,
+        "delta": 0.1,
+        "lambda_star": 0.9,
+        "one_sided": false,
         "tau": 0.2
       },
       {
-        "D_mb": 33.33333333333334,
-        "delta": 0.0,
-        "lambda_star": 0.0,
-        "one_sided": true,
+        "D_mb": 8.333333333333343,
+        "c_over_mb": 30.555555555555557,
+        "c_under_mb": 22.222222222222218,
+        "delta": 0.1,
+        "lambda_star": 0.9,
+        "one_sided": false,
         "tau": 0.35
       },
       {
-        "D_mb": 33.33333333333334,
-        "delta": 0.0,
-        "lambda_star": 0.0,
-        "one_sided": true,
+        "D_mb": -24.999999999999996,
+        "c_over_mb": -2.7777777777777772,
+        "c_under_mb": 22.222222222222218,
+        "delta": 0.1,
+        "lambda_star": 0.9,
+        "one_sided": false,
         "tau": 0.5
       },
       {
-        "D_mb": 33.33333333333334,
-        "delta": 0.0,
-        "lambda_star": 0.0,
-        "one_sided": true,
+        "D_mb": -24.999999999999996,
+        "c_over_mb": -2.7777777777777772,
+        "c_under_mb": 22.222222222222218,
+        "delta": 0.1,
+        "lambda_star": 0.9,
+        "one_sided": false,
         "tau": 0.65
       },
       {
-        "D_mb": 33.33333333333334,
-        "delta": 0.0,
-        "lambda_star": 0.0,
-        "one_sided": true,
+        "D_mb": -24.999999999999996,
+        "c_over_mb": -2.7777777777777772,
+        "c_under_mb": 22.222222222222218,
+        "delta": 0.1,
+        "lambda_star": 0.9,
+        "one_sided": false,
         "tau": 0.8
       },
       {
-        "D_mb": -5.555555555555543,
-        "delta": 0.0,
-        "lambda_star": 0.0,
-        "one_sided": true,
+        "D_mb": -24.999999999999996,
+        "c_over_mb": -2.7777777777777772,
+        "c_under_mb": 22.222222222222218,
+        "delta": 0.1,
+        "lambda_star": 0.9,
+        "one_sided": false,
         "tau": 0.95
       }
     ],
-    "statistic": 33.33333333333334
+    "statistic": -18.518518518518512
   },
   "H2": {
     "ci_hi": null,
     "ci_lo": null,
     "decision": "not supported",
-    "interior_count": 0,
+    "interior_count": 6,
     "method": "paired 97.5% bootstrap intervals within each tau",
     "n": 3,
     "p": null,
     "per_tau": [
       {
         "both_lower_positive": false,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.2,
         "vs_one_mb": [
-          241.66666666666666,
-          216.66666666666666,
-          255.55555555555554
+          2.7777777777777772,
+          0.0,
+          5.5555555555555545
         ],
         "vs_zero_mb": [
-          0.0,
-          0.0,
-          0.0
+          150.0,
+          99.99999999999999,
+          200.00000000000003
         ]
       },
       {
-        "both_lower_positive": false,
-        "lambda_star": 0.0,
+        "both_lower_positive": true,
+        "lambda_star": 0.9,
         "tau": 0.35,
         "vs_one_mb": [
-          241.66666666666666,
-          216.66666666666666,
-          255.55555555555554
+          30.555555555555557,
+          16.666666666666664,
+          38.8888888888889
         ],
         "vs_zero_mb": [
-          0.0,
-          0.0,
-          0.0
+          274.99999999999994,
+          258.3333333333333,
+          286.1111111111111
         ]
       },
       {
         "both_lower_positive": false,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.5,
         "vs_one_mb": [
-          241.66666666666666,
-          216.66666666666666,
-          255.55555555555554
+          -2.7777777777777772,
+          -8.333333333333332,
+          0.0
         ],
         "vs_zero_mb": [
-          0.0,
-          0.0,
-          0.0
+          500.0,
+          491.66666666666663,
+          505.55555555555554
         ]
       },
       {
         "both_lower_positive": false,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.65,
         "vs_one_mb": [
-          241.66666666666666,
-          216.66666666666666,
-          258.3333333333333
+          -2.7777777777777772,
+          -8.333333333333332,
+          0.0
         ],
         "vs_zero_mb": [
-          0.0,
-          0.0,
-          0.0
+          491.6666666666667,
+          449.99999999999994,
+          513.8888888888889
         ]
       },
       {
         "both_lower_positive": false,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.8,
         "vs_one_mb": [
-          241.66666666666666,
-          216.66666666666666,
-          255.55555555555554
+          -2.7777777777777772,
+          -8.333333333333332,
+          0.0
         ],
         "vs_zero_mb": [
-          0.0,
-          0.0,
-          0.0
+          491.66666666666663,
+          449.99999999999994,
+          550.0
         ]
       },
       {
         "both_lower_positive": false,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.95,
         "vs_one_mb": [
-          211.11111111111111,
-          183.33333333333331,
-          225.0
+          -2.7777777777777772,
+          -8.333333333333332,
+          0.0
         ],
         "vs_zero_mb": [
-          0.0,
-          0.0,
-          0.0
+          486.11111111111114,
+          450.0,
+          533.3333333333334
         ]
       }
     ],
-    "statistic": 0
+    "statistic": 6
   },
   "H3": {
     "ci_hi": null,
@@ -170,7 +189,7 @@
     "abs_tau_gap": 0.05472136512624681,
     "cells": [
       {
-        "ev_mb": -233.33333333333331,
+        "ev_mb": 150.0,
         "opponent": "O1"
       },
       {
@@ -190,22 +209,22 @@
         "opponent": "O6"
       }
     ],
-    "ci_hi": 166.66666666666666,
-    "ci_lo": 80.0,
+    "ci_hi": 170.0,
+    "ci_lo": 160.0,
     "decision": "dropped (point gap > 20 mb)",
     "lambda_abs": 0.6527609288976187,
     "lambda_object": "lambda_abs",
-    "lambda_star_field": 0.0,
+    "lambda_star_field": 0.9,
     "method": "descriptive paired block bootstrap",
     "n": 3,
     "p": null,
-    "statistic": 136.66666666666669,
+    "statistic": 166.66666666666666,
     "tau_abs": 0.5547213651262468,
     "tau_g": 0.5
   },
   "H5": {
-    "ci_hi": 11.11111111111111,
-    "ci_lo": -8.333333333333334,
+    "ci_hi": 0.0,
+    "ci_lo": 0.0,
     "decision": "not supported",
     "method": "paired block bootstrap",
     "n": 3,
@@ -213,36 +232,36 @@
     "per_tau": [
       {
         "delta_mb": 0.0,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.2
       },
       {
         "delta_mb": 0.0,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.35
       },
       {
         "delta_mb": 0.0,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.5
       },
       {
         "delta_mb": 0.0,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.65
       },
       {
         "delta_mb": 0.0,
-        "lambda_star": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.8
       },
       {
-        "delta_mb": 16.666666666666664,
-        "lambda_star": 0.0,
+        "delta_mb": 0.0,
+        "lambda_star": 0.9,
         "tau": 0.95
       }
     ],
-    "statistic": 2.7777777777777777
+    "statistic": 0.0
   },
   "robustness": {
     "RB1": {
@@ -254,43 +273,43 @@
       "detail": "sign and two-CI-half-width rule"
     },
     "RB2": {
-      "agree": false,
+      "agree": true,
       "check": "penalty off, cap 30",
       "comparison": "cost asymmetry sign",
       "detail": {
-        "base_sign": 1,
-        "lambda_star_rb2": 0.1,
-        "rb_sign": 0
+        "base_sign": -1,
+        "lambda_star_rb2": 0.2,
+        "rb_sign": -1
       }
     },
     "RB3": {
-      "agree": true,
+      "agree": false,
       "check": "alternative metric",
       "comparison": "median-of-blocks EV and win rate",
       "detail": {
         "mean_lambda": {
-          "0.2": 0.0,
-          "0.35": 0.0,
-          "0.5": 0.0,
-          "0.65": 0.0,
-          "0.8": 0.0,
-          "0.95": 0.0
+          "0.2": 0.9,
+          "0.35": 0.9,
+          "0.5": 0.9,
+          "0.65": 0.9,
+          "0.8": 0.9,
+          "0.95": 0.9
         },
         "median_lambda": {
           "0.2": 0.0,
           "0.35": 0.0,
-          "0.5": 0.0,
-          "0.65": 0.0,
-          "0.8": 0.0,
-          "0.95": 0.0
+          "0.5": 0.2,
+          "0.65": 0.3,
+          "0.8": 0.2,
+          "0.95": 0.2
         },
         "win_lambda": {
-          "0.2": 0.0,
-          "0.35": 0.0,
-          "0.5": 0.0,
-          "0.65": 0.0,
-          "0.8": 0.0,
-          "0.95": 0.0
+          "0.2": 1.0,
+          "0.35": 1.0,
+          "0.5": 1.0,
+          "0.65": 1.0,
+          "0.8": 1.0,
+          "0.95": 1.0
         }
       }
     },

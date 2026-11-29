@@ -13,14 +13,22 @@
     "make full",
     "make verify"
   ],
-  "config_digest": "fddcc2f498a8939185a1dfe6d3c18f3cb8ec07c0f2caab5c57ddc3ca654fc4c2",
+  "config_digest": "fc65fea3674127476f88489a3b5494f740da5bb4a835b4b9d2ee50e2895537a3",
   "deals_per_block": 10,
+  "degeneracy_gate": {
+    "failures": [
+      "G1 cap mass: pooled 0.942, Wilson upper 0.944, 284 cell(s) > 5% (O1@0.000/0.50, O2@0.000/0.50, O1@0.100/0.50)",
+      "G2 zero-EV opponent: O2 (max |EV| 0.00 mb)",
+      "G4 challenge response: only 2 level(s) in (20%, 80%); tau=0.20 rate 0.337 > 0.20"
+    ],
+    "passed": false
+  },
   "eval_blocks": [
     2,
     3,
     4
   ],
-  "git_commit": "6fc54a9194f1b2af1e5f9cae56965a64beca6a43",
+  "git_commit": "2280e3e1744d6c12efb2ba8103ae3d80cb0b1abe",
   "h1_delta_rule": "floor_to_grid(min(0.2, lambda*, 1-lambda*))",
   "infoset_count": 113993,
   "lie_composition": "one_nonmatching_min",
@@ -34,25 +42,27 @@
   "node_count": 441369,
   "numpy": "2.5.5",
   "platform": "Linux-7.3.1-1-cachyos-x86_64-with-glibc2.44",
-  "prereg_commit": "b0c95eb09e21e02f70d73652ba32f9ed34785a86",
+  "posterior_table_entries": 35775,
+  "prereg_commit": "09a1749a3ae36d24490452e9cd62d75b08ef3c0c",
   "python": "3.12.14",
   "sigma_d": 0.0,
-  "started_utc": "2026-11-29T22:19:56Z",
-  "surface_sha256": "0118030263e23b432fd8e61ba4ee49eb497ca073c0eb83afc50742db600e7553",
+  "started_utc": "2026-11-29T22:50:59Z",
+  "surface_sha256": "537f59cb1ab1bb5bad5515e20341d2fb9c0716c90a83aa49f755f54ac463cf04",
+  "tau_0": 0.5,
   "timings": {
-    "best_response_s": 6.191087007522583,
-    "br_s": 12.133613586425781,
-    "cfr_s": 19.874578952789307,
-    "figures_s": 1.1842319965362549,
-    "grid_s": 37.98718333244324,
-    "pilot_s": 0.5937745571136475,
-    "reduced_build_s": 4.187549829483032,
-    "report_s": 0.002893209457397461,
-    "robustness_s": 6.926449775695801
+    "best_response_s": 11.735020875930786,
+    "br_s": 32.7503457069397,
+    "cfr_s": 27.91821789741516,
+    "figures_s": 2.881925582885742,
+    "grid_s": 101.54640936851501,
+    "pilot_s": 0.6176986694335938,
+    "reduced_build_s": 8.637346982955933,
+    "report_s": 0.015398502349853516,
+    "robustness_s": 19.11961340904236
   },
   "train_blocks": [
     0,
     1
   ],
-  "wall_seconds": 90.04988098144531
+  "wall_seconds": 206.4714071750641
 }

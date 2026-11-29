@@ -7,7 +7,8 @@ This repository measures the price of lying in a frozen two-player variant of
 Cheat: one 52-card deck, 26 cards each, an A-to-K rank cycle, one or more cards
 claimed per turn, an endogenous challenge, and the R7 penalty card. The primary
 object is a fully crossed simulation of 286 policy cells: an 11-point
-conditional lie rate (`lambda_param`), six suspicion thresholds (`tau`), and six
+conditional lie rate (`lambda_param`), six suspicion levels (`tau`, the belief
+about the opponent's lie rate, threshold fixed at `tau_0 = 0.50`), and six
 opponent policies (O1-O6). Each cell is played on shared deals with both seats,
 and the result is a response surface with 95% confidence intervals.
 
@@ -17,8 +18,11 @@ remove the zero-cost one-card probe loop; the cap is the termination guarantee.
 ## Results
 
 Phase A records a scaled smoke artifact chain under `artifacts/smoke/`. The
-full campaign is run by the owner with `make full`; its numbers are not yet in
-this README.
+revision-5 smoke fails the preregistered degeneracy gate (G1 cap mass, G2
+zero-EV O2, G4 challenge response); the evidence is in
+`artifacts/smoke/gate.json` and the campaign is not authorised. The full
+campaign is run by the owner with `make full` only after the gate passes; its
+numbers are not yet in this README.
 
 - Headline pooled over/under-lying asymmetry: `{{H1_STATISTIC}}` mb/game
   (95% CI `{{H1_CI}}`).
@@ -66,8 +70,10 @@ the HTML report and explorer work from `file://`.
 
 ## Limitations
 
-The opponents are constructed, not human. The challenge rule is a stated-pool
-heuristic, not an exact posterior; its error is measured in the test suite. The
+The opponents are constructed, not human. The challenge rule is a belief about
+the opponent's lie rate, backed by a precomputed hypergeometric lookup table;
+it is a stated one-line posterior, not an exact belief over hand shapes, and
+its values are checked against brute-force enumeration in the test suite. The
 best-response table is restricted to a 69-policy class P and is a lower bound.
 The reduced game is a coarsening and its CFR number says nothing about the
 52-card game's value. The play cap and penalty card are rule deviations whose
