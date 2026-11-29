@@ -1,8 +1,8 @@
 # Preregistration — cheat-price-of-lying
 
-Frozen before the campaign. Date: 2026-11-29. This document matches SPEC
-revision 4 and rulings R3, R6, R7, R8.1 and R9. If code and this document
-disagree, the code is wrong.
+Frozen before the campaign. Date: 2026-11-30. This document matches SPEC
+revision 5 and rulings R3, R6, R7, R8.1, R9 and R10.3. If code and this
+document disagree, the code is wrong.
 
 ## Primary object
 
@@ -10,7 +10,9 @@ The ruled two-player 52-card game of Cheat (R1-R14) and the fully crossed
 simulation of 286 unique policy cells: `lambda_param` in
 {0.0, 0.1, ..., 1.0} x `tau` in {0.20, 0.35, 0.50, 0.65, 0.80, 0.95} x
 opponents O1-O6, with O1/O2 tau-independent (11 cells each) and O3-O6 fully
-crossed (264 cells). Every cell is played twice on the same 100 deals per block
+crossed (264 cells). `tau` is the suspicion level, i.e. the belief
+`lambda_hat` about the opponent's conditional lie rate; it is not a decision
+threshold. The decision threshold is the fixed `tau_0 = 0.50` for every cell. Every cell is played twice on the same 100 deals per block
 (seat 0 and the role swap), 100 blocks of 100 deals: 20,000 games per cell.
 O1 and O2 are expanded to six display rows each for figures but count once in
 the 286.
@@ -20,6 +22,50 @@ Five additional H4 cells are measured at
 O5 is excluded as a mirror match. `lambda_abs` is the run-time pooled
 conditional lie rate of the CFR+ average profile; `tau_g` is the grid tau
 nearest the projected challenge frequency `tau_abs`.
+
+## Challenge belief
+
+The challenge rule is a belief about the opponent's lie rate, not the
+combinatorial prior alone. For a claim of `k` cards at rank `r`, with `m_r`
+copies of `r` not known to the challenger, `u` the opponent's pre-play hand
+size and `N = 52 - |challenger hand| - |challenger own pile|` (9 in the reduced
+game), let
+
+```
+p_ge(k) = sum_{j=k}^{min(m_r,u)} C(m_r,j) C(N-m_r,u-j) / C(N,u)
+p_0     = C(N-m_r,u) / C(N,u)
+P(false | k) = [lambda_hat (1-p_0) + p_0]
+               / [(1-lambda_hat) p_ge(k) + lambda_hat (1-p_0) + p_0].
+```
+
+The policy challenges iff `P(false | k) >= tau_0`. `p_ge` and `p_0` are
+precomputed into an `(N, m_r, u, k)` lookup table; no combination sum runs on
+the decision path. O3 and O4 fix `lambda_hat = lambda_param` and differ only in
+counting; O6 uses the mean of its Beta posterior; O1 never calls and O2 always
+calls, independent of `tau`.
+
+## Degeneracy gate
+
+Before any campaign the surface must pass all six preregistered predicates.
+Smoke thresholds (n = 100 games/cell) are stated first; the full run re-applies
+them at n = 20,000.
+
+| ID | Predicate | Smoke | Full |
+|---|---|---|---|
+| G1 | cap mass | pooled point <= 3.0% and Wilson 95% upper <= 5.0%; no cell > 5% | no cell > 5%, pooled <= 5% |
+| G2 | no zero-EV opponent | every O in O1-O6 has max cell abs(EV) >= 3 mb | every O has at least one cell CI excluding 0 |
+| G3 | interior H1 argmax | field `lambda*(tau)` not in {0,1} at >= 4 of 6 tau | same |
+| G4 | behavioural response | challenge rate non-decreasing in tau, >= 3 levels in (20%, 80%), span >= 30 pp, rate <= 20% at tau = 0.20 and >= 60% at tau = 0.95 | >= 3 levels in (20%, 80%), span >= 10 pp |
+| G5 | posterior non-degeneracy | >= 5 distinct posterior values in [0.05, 0.95], strictly increasing in `lambda_hat` | same unit test |
+| G6 | H2 interiority | >= 4 of 6 levels have `lambda*` in {0.1..0.9} | same |
+
+The gate is `degeneracy_gate(surface, pilot) -> list[str]`, written to
+`artifacts/smoke/gate.json` and `artifacts/gate.json`. A failed smoke exits
+nonzero after writing its artifact chain; `make full` runs a 2,000-game pilot
+and aborts before the 20,000-game grid. A failed gate is not a result. At most
+two redesign cycles are allowed (the knobs are `tau_0`, the `m_r`/`N`
+accounting and the suspicion grid); if the gate still fails, the campaign is
+not run and the evidence returns to the controller.
 
 The CFR+ arm is secondary and exploratory: the 3 ranks x 3 suits, 4/5 deal,
 16-play-cap abstraction with 177,060 information sets. Its reported number is
@@ -116,8 +162,9 @@ measured value.
 Games reaching the cap are draws and their mass is reported. If the CFR
 profile's cap mass exceeds 5%, the affected cells are reported and the CFR
 claim is restricted to non-cap games; the headline surfaces stand. If the H4
-point gap exceeds 20 mb, H4 is dropped with disclosure. If no interior optimum
-exists, the corner solution and its cost curve are reported as the result.
+point gap exceeds 20 mb, H4 is dropped with disclosure. A corner `lambda*` or a
+failed degeneracy predicate rejects the design before the campaign; it is not
+reported as a result.
 
 ## Phase A note
 
