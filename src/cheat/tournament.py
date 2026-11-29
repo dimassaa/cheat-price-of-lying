@@ -8,20 +8,11 @@ comparisons are paired at the deal level.  All randomness comes from
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from math import comb
 
 import numpy as np
 
 from .rules import FULL, DeckSpec
-from .policies import OPPONENTS
-
-MAX_CARDS = 52
-_COMB = np.zeros((MAX_CARDS + 1, MAX_CARDS + 1), dtype=np.float64)
-for _a in range(MAX_CARDS + 1):
-    for _b in range(_a + 1):
-        _COMB[_a, _b] = comb(_a, _b)
-
-_OPP_TAU = {"O1": 2.0, "O2": -1.0, "O3": 0.5, "O4": 0.5, "O5": 0.5, "O6": 0.5}
+from .policies import OPPONENTS, TAU_0, challenge_posterior_array
 
 
 @dataclass(frozen=True)
@@ -31,6 +22,7 @@ class CellSpec:
     lambda_param: float
     tau: float
     lambda_source: str = "grid"
+    tau_0: float = TAU_0
     lambda_abs: float | None = None
     tau_abs: float | None = None
     opponent_lambda: float | None = None
@@ -133,8 +125,16 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
         lam_opp = float(cell.lambda_abs)
     else:
         lam_opp = float(cell.lambda_param)
-    tau_focal = float(cell.tau)
-    tau_opp = float(cell.tau_abs) if (cell.opponent == "O5" and cell.tau_abs is not None) else _OPP_TAU[cell.opponent]
+    # tau is the suspicion level (the belief lambda_hat); tau_0 is the fixed
+    # decision threshold (SPEC 3.4).
+    belief_focal = float(cell.tau)
+    if cell.opponent in ("O3", "O4"):
+        belief_opp = lam_opp
+    elif cell.opponent == "O5":
+        belief_opp = float(cell.tau_abs) if cell.tau_abs is not None else 0.5
+    else:
+        belief_opp = 0.5  # O1/O2 are fixed; O6 overwrites this each step.
+    tau_0 = float(cell.tau_0)
     adaptive_opp = cell.opponent == "O6"
     counting_opp = cell.o6_counting if adaptive_opp else (cell.opponent in ("O4", "O5"))
     beta_a = np.full(G, float(cell.o6_prior))
@@ -165,9 +165,6 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
 
         is_focal = turn == focal_seat
         lam_actor = np.where(is_focal, lam_focal, lam_opp)
-        tau_actor = np.where(is_focal, tau_focal, tau_opp)
-        counting_actor = np.where(is_focal, True, counting_opp)
-        adaptive_actor = np.where(is_focal, False, adaptive_opp)
 
         Hc = H[turn, rows]
         a_r = Hc[rows, rank]
@@ -211,20 +208,27 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
         cond_lies_focal += int((lied & is_focal & (a_r > 0) & (hsize > a_r)).sum())
 
         responder = 1 - turn
+        responder_is_focal = responder == focal_seat
         Hr = H[responder, rows]
-        u_size = Hr.sum(axis=1) + k
+        # u is the opponent's pre-play hand size (public hand sizes only).
+        u_size = hsize
+        # N = deck - |challenger hand| - |challenger own pile| (SPEC 3.4).
+        n_pool = deck.cards - Hr.sum(axis=1) - P[responder, rows].sum(axis=1)
         m_r = suits - Hr[rows, rank] - P[responder, rows, rank]
-        m_r = np.where(counting_actor, m_r, suits)
-        m_r = np.minimum(m_r, u_size)
-        num = _COMB[np.clip(m_r, 0, MAX_CARDS), np.clip(k, 0, MAX_CARDS)]
-        den = _COMB[np.clip(u_size, 0, MAX_CARDS), np.clip(k, 0, MAX_CARDS)]
-        ratio = np.where(den > 0, num / np.where(den > 0, den, 1), 0.0)
-        lam_hat = np.where(adaptive_actor, beta_a / (beta_a + beta_b), lam_actor)
-        p_false = 1.0 - (1.0 - lam_hat) * ratio
-        challenge = active & (p_false >= tau_actor)
+        counting_resp = np.where(responder_is_focal, True, counting_opp)
+        adaptive_resp = np.where(responder_is_focal, False, adaptive_opp)
+        belief_resp = np.where(responder_is_focal, belief_focal, belief_opp)
+        m_r = np.where(counting_resp, m_r, suits)
+        m_r = np.minimum(m_r, n_pool)
+        lam_hat = np.where(adaptive_resp, beta_a / (beta_a + beta_b), belief_resp)
+        p_false = challenge_posterior_array(k, m_r, u_size, n_pool, lam_hat)
+        if cell.opponent == "O1":
+            p_false = np.where(responder_is_focal, p_false, 0.0)
+        elif cell.opponent == "O2":
+            p_false = np.where(responder_is_focal, p_false, 1.0)
+        challenge = active & (p_false >= tau_0)
 
         pile_total = (P[0] + P[1]).sum(axis=1)
-        responder_is_focal = responder == focal_seat
         resp_total += int(active.sum())
         resp_total_focal += int((active & responder_is_focal).sum())
         challenges += int(challenge.sum())

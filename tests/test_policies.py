@@ -6,14 +6,16 @@ import pytest
 
 from cheat.design import grid_cells, h1_delta, h4_cells
 from cheat.mapping import project_profile
+from math import comb
+
+import cheat.policies as policies
 from cheat.policies import (
     CHALLENGE,
     PASS,
     Policy,
+    challenge_posterior,
     compose_play,
-    exact_posterior_false,
     make_policy,
-    posterior_false,
 )
 from cheat.reduced import build_reduced
 from cheat.rules import FULL, REDUCED, Game
@@ -70,11 +72,12 @@ def test_adaptive_policy_converges_to_opponent_lie_rate():
 
 
 def test_cell_is_seat_symmetric():
-    # With identical policies on both sides, swapping the dealt hands must
-    # mirror the cell: the two runs together have mean focal payoff 0.
-    deals = make_deals(REDUCED, 20261129, 1, 1000)
+    # With identical policies on both sides (the focal belief tau equals O4's
+    # lambda_hat = lambda_param), swapping the dealt hands must mirror the
+    # cell: the two runs together have mean focal payoff 0.
+    deals = make_deals(REDUCED, 20261129, 1, 4000)
     h0, h1 = deals[0]
-    cell = CellSpec(1, "O4", 0.4, 0.5)
+    cell = CellSpec(1, "O4", 0.4, 0.4)
     a = simulate_block(REDUCED, cell, h0, h1, block_id=0, master_seed=20261129)
     b = simulate_block(REDUCED, cell, h1, h0, block_id=0, master_seed=20261130)
     assert abs(a["ev"] + b["ev"]) <= 0.04, (a["ev"], b["ev"])
@@ -91,24 +94,73 @@ def test_projection_in_unit_interval():
     assert p["forced_bluff_rate"] == pytest.approx(1.0)
 
 
-def test_posterior_against_bruteforce(capsys):
-    own_hand = (1, 1, 0)
-    own_pile = (0, 0, 0)
-    rank, k, u, copies, lam = 0, 1, 3, 3, 0.3
-    heur = posterior_false(
-        own_hand_r=own_hand[rank], own_pile_r=own_pile[rank],
-        opponent_hand_after=u - k, k=k, deck_copies=copies, lambda_hat=lam,
-        counting=True,
-    )
-    exact = exact_posterior_false(
-        own_hand=own_hand, own_pile=own_pile, opponent_hand_after=u - k,
-        rank=rank, k=k, deck_copies=copies, lambda_hat=lam, total_cards=9,
-    )
-    err = heur - exact
+def _bruteforce_posterior(k, m_r, u, n_pool, lam):
+    """Enumerate every rank-r count in the opponent's u-card hand.
+
+    Independent of the closed form: the hand has ``j`` copies of the claimed
+    rank with hypergeometric weight; a truthful branch can make the observed
+    claim of ``k`` cards only when ``j >= k`` (the claim-size draw cancels
+    between the true and false branches).
+    """
+    total = comb(n_pool, u)
+    p_ge = 0.0
+    p_0 = 0.0
+    for j in range(max(0, u - (n_pool - m_r)), min(m_r, u) + 1):
+        weight = comb(m_r, j) * comb(n_pool - m_r, u - j) / total
+        if j == 0:
+            p_0 = weight
+        if j >= k:
+            p_ge += weight
+    false_likelihood = lam * (1.0 - p_0) + p_0
+    return false_likelihood / ((1.0 - lam) * p_ge + false_likelihood)
+
+
+def test_challenge_posterior_matches_bruteforce(capsys):
+    fixtures = [
+        (1, 4, 26, 52),
+        (2, 4, 26, 52),
+        (1, 3, 5, 9),
+        (2, 2, 4, 9),
+    ]
+    max_err = 0.0
+    for k, m_r, u, n_pool in fixtures:
+        for lam in (0.0, 0.3, 0.5, 0.9, 1.0):
+            exact = _bruteforce_posterior(k, m_r, u, n_pool, lam)
+            got = challenge_posterior(k, m_r, u, n_pool, lam)
+            err = got - exact
+            max_err = max(max_err, abs(err))
+            assert abs(err) < 1e-12, (k, m_r, u, n_pool, lam, got, exact)
     with capsys.disabled():
-        print(f"posterior heuristic error {err:+.4f} (heuristic {heur:.4f}, exact {exact:.4f})")
-    assert 0.0 <= heur <= 1.0 and 0.0 <= exact <= 1.0
-    assert abs(err) < 0.35
+        print(f"posterior lookup-vs-bruteforce max abs error {max_err:.3e}")
+
+
+def test_challenge_posterior_is_nondegenerate():
+    fixtures = [(1, 4, 26, 52), (2, 4, 26, 52), (1, 3, 5, 9)]
+    lams = [i / 20.0 for i in range(21)]
+    for k, m_r, u, n_pool in fixtures:
+        values = [challenge_posterior(k, m_r, u, n_pool, lam) for lam in lams]
+        assert all(values[i] < values[i + 1] for i in range(len(values) - 1))
+        distinct = {round(v, 6) for v in values if 0.05 <= v <= 0.95}
+        assert len(distinct) >= 5, (k, m_r, u, n_pool, values)
+        assert values[0] < values[-1] == pytest.approx(1.0)
+
+
+def test_posterior_is_one_at_impossible_claim():
+    # More claimed copies than the unknown pool can hold.
+    assert challenge_posterior(k=5, m_r=4, u=26, n_pool=52, lambda_hat=0.0) == 1.0
+    # A claim larger than the observed pre-play hand is likewise impossible.
+    assert challenge_posterior(k=3, m_r=3, u=2, n_pool=9, lambda_hat=0.0) == 1.0
+
+
+def test_challenge_posterior_lookup_is_precomputed(monkeypatch):
+    assert policies._P_GE.ndim == 4
+
+    def _boom(*args, **kwargs):
+        raise AssertionError("math.comb called on the decision path")
+
+    monkeypatch.setattr(policies, "comb", _boom)
+    value = challenge_posterior(k=2, m_r=4, u=26, n_pool=52, lambda_hat=0.4)
+    assert 0.0 <= value <= 1.0
 
 
 def test_lambda_abs_is_not_substituted_for_lambda_star():

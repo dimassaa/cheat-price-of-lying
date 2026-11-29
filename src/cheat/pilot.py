@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .policies import TAU_0, posterior_diagnostics
 from .rules import FULL, DeckSpec
 from .tournament import CellSpec, make_deals, simulate_block
 
@@ -45,6 +46,8 @@ def run_pilot(deck: DeckSpec = FULL, master_seed: int = 20261129,
         "blocks": blocks,
         "cells": [c.label for c in cells],
         "label": "pilot; 0.4 vs 0.5 conditional lie rate against O4",
+        "tau_0": TAU_0,
+        "posterior": posterior_diagnostics(),
     }
 
 
