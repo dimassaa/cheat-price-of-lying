@@ -6,7 +6,7 @@ not the preregistered campaign and must not be quoted as final.
 
 Machine: 12 logical cores, Python 3.12, numpy 2.5.5, one core for CFR. Smoke:
 5 blocks x 10 deals x 2 seats = 100 games per cell, 12-play reduced cap, 250
-CFR+ iterations, two checkpoints. Wall clock 104.8 s with 2 workers (the
+CFR+ iterations, two checkpoints. Wall clock 90.0 s with 2 workers (the
 three-minute smoke limit is met; the 1-core extrapolation is about 220 s and is
 a recorded deviation).
 
@@ -54,15 +54,15 @@ for the blocker and `IMPROVEMENTS.md` item 1.
 | phase | seconds |
 |---|---|
 | reduced build | 4.2 |
-| CFR+ | 21.1 |
-| best responses | 6.3 |
-| main grid | 39.1 |
-| O7 table | 24.2 |
-| robustness | 7.0 |
+| CFR+ | 19.9 |
+| best responses | 6.2 |
+| main grid | 38.0 |
+| O7 table | 12.1 |
+| robustness | 6.9 |
 | pilot | 0.6 |
-| figures | 1.3 |
+| figures | 1.2 |
 | report | 0.005 |
-| total wall | 104.8 |
+| total wall | 90.0 |
 
 ## What is not measured here
 

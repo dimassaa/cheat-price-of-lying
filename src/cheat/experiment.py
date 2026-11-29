@@ -827,31 +827,44 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
     cost_rows, field_costs = _cost_rows(grid, field_star, cfg.bootstrap, cfg.train_blocks, cfg.eval_blocks, 700)
     hyps = _hypotheses(grid, field_star, field_costs, cfg, reduced_profile)
 
-    # 4. O7 best response table.
+    # 4. O7 best response table (all candidates in parallel, then select).
     t0 = time.time()
     o7_deals = make_deals(FULL_DECK, cfg.master_seed + 1, cfg.o7_blocks,
                           max(2, cfg.br_games // (2 * cfg.o7_blocks)))
-    br_rows = []
     candidates = [(lam, tau) for lam in LAMBDAS for tau in TAUS]
     candidates += [(0.5, 2.0), (0.5, 0.0), (0.5, 0.5)]  # O1, O2, O6 approximations
+    o7_specs = []
+    o7_meta = []
     for target in OPPONENTS:
-        best = None
         for i, (lam, tau) in enumerate(candidates):
-            spec = CellSpec(9300 + i, target, lam, tau,
-                            opponent_lambda=(None if target == "O5" else 0.5),
-                            lambda_abs=(lam_abs if target == "O5" else None),
-                            tau_abs=(tau_abs if target == "O5" else None))
-            r = run_cell(FULL_DECK, spec, o7_deals, master_seed=cfg.master_seed)
+            spec = CellSpec(
+                9300 + i, target, lam, tau,
+                opponent_lambda=(None if target == "O5" else 0.5),
+                lambda_abs=(lam_abs if target == "O5" else None),
+                tau_abs=(tau_abs if target == "O5" else None),
+            )
+            o7_specs.append(spec)
+            label = ("O1" if (lam, tau) == (0.5, 2.0)
+                     else "O2" if (lam, tau) == (0.5, 0.0)
+                     else "O6-approx" if (lam, tau) == (0.5, 0.5)
+                     else f"grid({lam:.1f},{tau:.2f})")
+            o7_meta.append((target, lam, tau, label, i))
+    o7_results = _run_cells(o7_specs, FULL_DECK, o7_deals, cfg.master_seed, cfg.workers)
+    br_rows = []
+    for ti, target in enumerate(OPPONENTS):
+        best = None
+        for j in range(ti * len(candidates), (ti + 1) * len(candidates)):
+            r = o7_results[j]
             ev = float(r["block_ev"].mean())
             if best is None or ev > best[0]:
-                best = (ev, lam, tau, r, i)
-        ev, lam, tau, r, i = best
-        m, lo, hi = bootstrap_mean(r["block_ev"], resamples=cfg.bootstrap,
-                                   seed=800 + i)
-        label = "O1" if (lam, tau) == (0.5, 2.0) else "O2" if (lam, tau) == (0.5, 0.0) else "O6-approx" if (lam, tau) == (0.5, 0.5) else f"grid({lam:.1f},{tau:.2f})"
+                best = (ev, r, j)
+        ev, r, j = best
+        _, lam, tau, label, i = o7_meta[j]
+        m, lo, hi = bootstrap_mean(r["block_ev"], resamples=cfg.bootstrap, seed=800 + i)
         br_rows.append({"target": target, "br_policy": label, "br_lambda_param": lam,
                         "br_tau": tau, "ev_mb": 1000.0 * m, "ev_lo": 1000.0 * lo,
-                        "ev_hi": 1000.0 * hi, "n_games": int(r["block_ev"].size * 2 * o7_deals[0][0].shape[0])})
+                        "ev_hi": 1000.0 * hi,
+                        "n_games": int(r["block_ev"].size * 2 * o7_deals[0][0].shape[0])})
     timings["br_s"] = time.time() - t0
 
     # 5. Robustness, pilot, validation.
