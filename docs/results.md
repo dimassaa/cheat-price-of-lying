@@ -7,7 +7,7 @@ not the preregistered campaign and must not be quoted as final.
 Machine: 12 logical cores, Python 3.12, numpy 2.5.5, one core for CFR. Smoke:
 5 blocks x 10 deals x 2 seats = 100 games per cell, 12-play reduced cap, 250
 CFR+ iterations, two checkpoints. Wall clock 90.0 s with 2 workers (the
-three-minute smoke limit is met; the 1-core extrapolation is about 220 s and is
+three-minute smoke limit is met; the 1-core extrapolation is about 180 s and is
 a recorded deviation).
 
 ## Reduced CFR+ arm (secondary, exploratory)
