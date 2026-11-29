@@ -1,0 +1,58 @@
+{
+  "bound_scope": "177060_infoset_abstraction",
+  "br_n_games": 50,
+  "cfr_avg_start": 50,
+  "cfr_iterations_achieved": 250,
+  "cfr_iterations_requested": 250,
+  "cfr_stopping_rule_met": null,
+  "cfr_strategy": "avg",
+  "commands": [
+    "make setup",
+    "make test",
+    "make smoke",
+    "make full",
+    "make verify"
+  ],
+  "config_digest": "fddcc2f498a8939185a1dfe6d3c18f3cb8ec07c0f2caab5c57ddc3ca654fc4c2",
+  "deals_per_block": 10,
+  "eval_blocks": [
+    2,
+    3,
+    4
+  ],
+  "git_commit": "b0c95eb09e21e02f70d73652ba32f9ed34785a86",
+  "h1_delta_rule": "floor_to_grid(min(0.2, lambda*, 1-lambda*))",
+  "infoset_count": 113993,
+  "lie_composition": "one_nonmatching_min",
+  "master_seed": 20261129,
+  "max_plays": 12,
+  "mde_mb": 0.0,
+  "mode": "smoke",
+  "n_blocks": 5,
+  "n_cells": 291,
+  "n_games": 29100,
+  "node_count": 441369,
+  "numpy": "2.5.5",
+  "platform": "Linux-7.3.1-1-cachyos-x86_64-with-glibc2.44",
+  "prereg_commit": "b0c95eb09e21e02f70d73652ba32f9ed34785a86",
+  "python": "3.12.14",
+  "sigma_d": 0.0,
+  "started_utc": "2026-11-29T22:12:13Z",
+  "surface_sha256": "0118030263e23b432fd8e61ba4ee49eb497ca073c0eb83afc50742db600e7553",
+  "timings": {
+    "best_response_s": 6.281728267669678,
+    "br_s": 23.89287543296814,
+    "cfr_s": 21.362239122390747,
+    "figures_s": 1.251413106918335,
+    "grid_s": 38.89669942855835,
+    "pilot_s": 0.5936694145202637,
+    "reduced_build_s": 4.2548253536224365,
+    "report_s": 0.003032207489013672,
+    "robustness_s": 7.1474785804748535
+  },
+  "train_blocks": [
+    0,
+    1
+  ],
+  "wall_seconds": 104.67713379859924
+}

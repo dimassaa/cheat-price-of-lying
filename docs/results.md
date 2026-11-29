@@ -53,16 +53,16 @@ for the blocker and `IMPROVEMENTS.md` item 1.
 
 | phase | seconds |
 |---|---|
-| reduced build | 4.2 |
-| CFR+ | 21.0 |
-| best responses | 6.4 |
-| main grid | 42.1 |
-| O7 table | 25.5 |
-| robustness | 7.8 |
+| reduced build | 4.3 |
+| CFR+ | 21.4 |
+| best responses | 6.3 |
+| main grid | 38.9 |
+| O7 table | 23.9 |
+| robustness | 7.1 |
 | pilot | 0.6 |
 | figures | 1.3 |
 | report | 0.003 |
-| total wall | 110.0 |
+| total wall | 104.7 |
 
 ## What is not measured here
 

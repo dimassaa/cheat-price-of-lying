@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Recompute the headline from committed summaries and check provenance."""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from cheat.design import TAUS, h1_delta, is_corner  # noqa: E402
+from cheat.rules import FULL  # noqa: E402
+from cheat.tournament import CellSpec, make_deals, run_cell  # noqa: E402
+
+
+def _read_csv(path: Path):
+    with path.open() as fh:
+        return list(csv.DictReader(fh))
+
+
+def _fail(msg):
+    raise SystemExit(f"verify: {msg}")
+
+
+def verify(artifacts: Path) -> dict:
+    manifest = json.loads((artifacts / "manifest.json").read_text())
+    summ = artifacts / "summaries"
+    surface_path = summ / "surface.csv"
+    sha = hashlib.sha256(surface_path.read_bytes()).hexdigest()
+    if manifest.get("surface_sha256") and sha != manifest["surface_sha256"]:
+        _fail("surface.csv SHA-256 differs from the manifest")
+    hyp = json.loads((summ / "hypotheses.json").read_text())
+    cost = _read_csv(summ / "cost_curve.csv")
+    surface = _read_csv(surface_path)
+    profile = json.loads((summ / "reduced_profile.json").read_text())
+
+    h1 = hyp["H1"]
+    per = h1.get("per_tau", [])
+    recomputed = []
+    for row in per:
+        tau = float(row["tau"])
+        star = float(row["lambda_star"])
+        rows = [r for r in cost if r["opponent"] == "field" and abs(float(r["tau"]) - tau) < 1e-9]
+        by_lam = {round(float(r["lambda_param"]), 6): float(r["cost_mb"]) for r in rows}
+        if is_corner(star):
+            if star == 0.0:
+                d = 2.0 * by_lam[0.1]
+            else:
+                d = -2.0 * by_lam[0.9]
+        else:
+            delta = h1_delta(star)
+            over = by_lam[round(star + delta, 6)]
+            under = by_lam[round(star - delta, 6)]
+            d = (0.2 / (2.0 * delta)) * (over - under)
+        recomputed.append(d)
+        if abs(d - float(row["D_mb"])) > 1e-5:
+            _fail(f"H1 tau={tau} D recomputation {d} != committed {row['D_mb']}")
+    if not any(is_corner(float(r["lambda_star"])) for r in per):
+        pooled = float(np.mean(recomputed))
+        if abs(pooled - float(h1["statistic"])) > 1e-5:
+            _fail(f"pooled H1 {pooled} != committed {h1['statistic']}")
+
+    # Rerun one grid cell from the manifest seeds; it must reproduce exactly.
+    n_blocks = int(manifest.get("n_blocks", 0))
+    per_block = int(manifest.get("deals_per_block", 0))
+    if n_blocks and per_block:
+        deals = make_deals(FULL, int(manifest["master_seed"]), n_blocks, per_block)
+        row = next((r for r in surface if r["opponent"] == "O1" and r["lambda_source"] == "grid"), None)
+        if row is not None:
+            cell = CellSpec(0, row["opponent"], float(row["lambda_param"]), float(row["tau"]))
+            res = run_cell(FULL, cell, deals, master_seed=int(manifest["master_seed"]))
+            ev = 1000.0 * float(res["block_ev"].mean())
+            if abs(ev - float(row["ev_mb"])) > 1e-6:
+                _fail(f"headline cell rerun {ev} != committed {row['ev_mb']}")
+
+    if not (0.0 <= float(profile.get("cap_mass", 0.0)) <= 1.0):
+        _fail("cap_mass outside [0,1]")
+    hist = profile.get("play_length", {}).get("histogram", [])
+    if not hist or sum(hist) <= 0:
+        _fail("play-length histogram missing or empty")
+    report = (artifacts / "reports" / "index.html")
+    if not report.exists():
+        _fail("reports/index.html missing")
+    text = report.read_text()
+    for phrase in ("177,060-information-set", "exploitable by at least", "lower bound",
+                   "No ε-Nash certificate"):
+        if phrase not in text:
+            _fail(f"report is missing {phrase!r}")
+    if not (artifacts / "reports" / "explorer.html").exists():
+        _fail("reports/explorer.html missing")
+    return {"status": "ok", "surface_sha256": sha, "H1_recomputed": recomputed}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--artifacts", default=None)
+    args = ap.parse_args(argv)
+    if args.artifacts:
+        art = Path(args.artifacts)
+    elif (Path("artifacts") / "manifest.json").exists():
+        art = Path("artifacts")
+    else:
+        art = Path("artifacts/smoke")
+    result = verify(art)
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

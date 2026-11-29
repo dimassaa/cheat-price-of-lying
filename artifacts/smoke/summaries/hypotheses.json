@@ -1,0 +1,309 @@
+{
+  "H1": {
+    "ci_hi": 61.11111111111112,
+    "ci_lo": 0.0,
+    "decision": "not supported (corner lambda*)",
+    "delta": 0.0,
+    "estimand": "D(tau) = 1000*(0.2/(2*delta))*(C(lambda*+delta)-C(lambda*-delta))",
+    "method": "corner: one-sided descriptive, no pooled test",
+    "n": 3,
+    "one_sided": true,
+    "p": null,
+    "per_tau": [
+      {
+        "D_mb": 33.33333333333334,
+        "delta": 0.0,
+        "lambda_star": 0.0,
+        "one_sided": true,
+        "tau": 0.2
+      },
+      {
+        "D_mb": 33.33333333333334,
+        "delta": 0.0,
+        "lambda_star": 0.0,
+        "one_sided": true,
+        "tau": 0.35
+      },
+      {
+        "D_mb": 33.33333333333334,
+        "delta": 0.0,
+        "lambda_star": 0.0,
+        "one_sided": true,
+        "tau": 0.5
+      },
+      {
+        "D_mb": 33.33333333333334,
+        "delta": 0.0,
+        "lambda_star": 0.0,
+        "one_sided": true,
+        "tau": 0.65
+      },
+      {
+        "D_mb": 33.33333333333334,
+        "delta": 0.0,
+        "lambda_star": 0.0,
+        "one_sided": true,
+        "tau": 0.8
+      },
+      {
+        "D_mb": -5.555555555555543,
+        "delta": 0.0,
+        "lambda_star": 0.0,
+        "one_sided": true,
+        "tau": 0.95
+      }
+    ],
+    "statistic": 33.33333333333334
+  },
+  "H2": {
+    "ci_hi": null,
+    "ci_lo": null,
+    "decision": "not supported",
+    "interior_count": 0,
+    "method": "paired 97.5% bootstrap intervals within each tau",
+    "n": 3,
+    "p": null,
+    "per_tau": [
+      {
+        "both_lower_positive": false,
+        "lambda_star": 0.0,
+        "tau": 0.2,
+        "vs_one_mb": [
+          241.66666666666666,
+          216.66666666666666,
+          255.55555555555554
+        ],
+        "vs_zero_mb": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "both_lower_positive": false,
+        "lambda_star": 0.0,
+        "tau": 0.35,
+        "vs_one_mb": [
+          241.66666666666666,
+          216.66666666666666,
+          255.55555555555554
+        ],
+        "vs_zero_mb": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "both_lower_positive": false,
+        "lambda_star": 0.0,
+        "tau": 0.5,
+        "vs_one_mb": [
+          241.66666666666666,
+          216.66666666666666,
+          255.55555555555554
+        ],
+        "vs_zero_mb": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "both_lower_positive": false,
+        "lambda_star": 0.0,
+        "tau": 0.65,
+        "vs_one_mb": [
+          241.66666666666666,
+          216.66666666666666,
+          258.3333333333333
+        ],
+        "vs_zero_mb": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "both_lower_positive": false,
+        "lambda_star": 0.0,
+        "tau": 0.8,
+        "vs_one_mb": [
+          241.66666666666666,
+          216.66666666666666,
+          255.55555555555554
+        ],
+        "vs_zero_mb": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "both_lower_positive": false,
+        "lambda_star": 0.0,
+        "tau": 0.95,
+        "vs_one_mb": [
+          211.11111111111111,
+          183.33333333333331,
+          225.0
+        ],
+        "vs_zero_mb": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "statistic": 0
+  },
+  "H3": {
+    "ci_hi": null,
+    "ci_lo": null,
+    "decision": "exploratory; no direction",
+    "method": "exact permutation over 720 orderings",
+    "n": 6,
+    "p": 1.0,
+    "statistic": 1.0
+  },
+  "H4": {
+    "abs_tau_gap": 0.05472136512624681,
+    "cells": [
+      {
+        "ev_mb": -233.33333333333331,
+        "opponent": "O1"
+      },
+      {
+        "ev_mb": 0.0,
+        "opponent": "O2"
+      },
+      {
+        "ev_mb": 0.0,
+        "opponent": "O3"
+      },
+      {
+        "ev_mb": 0.0,
+        "opponent": "O4"
+      },
+      {
+        "ev_mb": 0.0,
+        "opponent": "O6"
+      }
+    ],
+    "ci_hi": 166.66666666666666,
+    "ci_lo": 80.0,
+    "decision": "dropped (point gap > 20 mb)",
+    "lambda_abs": 0.6527609288976187,
+    "lambda_object": "lambda_abs",
+    "lambda_star_field": 0.0,
+    "method": "descriptive paired block bootstrap",
+    "n": 3,
+    "p": null,
+    "statistic": 136.66666666666669,
+    "tau_abs": 0.5547213651262468,
+    "tau_g": 0.5
+  },
+  "H5": {
+    "ci_hi": 11.11111111111111,
+    "ci_lo": -8.333333333333334,
+    "decision": "not supported",
+    "method": "paired block bootstrap",
+    "n": 3,
+    "p": null,
+    "per_tau": [
+      {
+        "delta_mb": 0.0,
+        "lambda_star": 0.0,
+        "tau": 0.2
+      },
+      {
+        "delta_mb": 0.0,
+        "lambda_star": 0.0,
+        "tau": 0.35
+      },
+      {
+        "delta_mb": 0.0,
+        "lambda_star": 0.0,
+        "tau": 0.5
+      },
+      {
+        "delta_mb": 0.0,
+        "lambda_star": 0.0,
+        "tau": 0.65
+      },
+      {
+        "delta_mb": 0.0,
+        "lambda_star": 0.0,
+        "tau": 0.8
+      },
+      {
+        "delta_mb": 16.666666666666664,
+        "lambda_star": 0.0,
+        "tau": 0.95
+      }
+    ],
+    "statistic": 2.7777777777777777
+  },
+  "robustness": {
+    "RB1": {
+      "agree": true,
+      "alt_ev": 0.0,
+      "base_ev": 0.0,
+      "check": "independent seed split",
+      "comparison": "headline cell seed 771113",
+      "detail": "sign and two-CI-half-width rule"
+    },
+    "RB2": {
+      "agree": false,
+      "check": "penalty off, cap 30",
+      "comparison": "cost asymmetry sign",
+      "detail": {
+        "base_sign": 1,
+        "lambda_star_rb2": 0.1,
+        "rb_sign": 0
+      }
+    },
+    "RB3": {
+      "agree": true,
+      "check": "alternative metric",
+      "comparison": "median-of-blocks EV and win rate",
+      "detail": {
+        "mean_lambda": {
+          "0.2": 0.0,
+          "0.35": 0.0,
+          "0.5": 0.0,
+          "0.65": 0.0,
+          "0.8": 0.0,
+          "0.95": 0.0
+        },
+        "median_lambda": {
+          "0.2": 0.0,
+          "0.35": 0.0,
+          "0.5": 0.0,
+          "0.65": 0.0,
+          "0.8": 0.0,
+          "0.95": 0.0
+        },
+        "win_lambda": {
+          "0.2": 0.0,
+          "0.35": 0.0,
+          "0.5": 0.0,
+          "0.65": 0.0,
+          "0.8": 0.0,
+          "0.95": 0.0
+        }
+      }
+    },
+    "RB4": {
+      "agree": true,
+      "check": "alternative model assumption",
+      "comparison": "Beta(2,2) and no-counting O6",
+      "detail": {
+        "challenge_rate_deltas": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  }
+}

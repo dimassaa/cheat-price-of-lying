@@ -1,0 +1,66 @@
+{
+  "avg_start": 50,
+  "bound_scope": "177060_infoset_abstraction",
+  "cap_mass": 0.036,
+  "decisive": {
+    "0.001": {
+      "fraction": 0.3738680465717982,
+      "n_decisive": 289,
+      "n_reached": 773
+    },
+    "1e-05": {
+      "fraction": 0.3738680465717982,
+      "n_decisive": 289,
+      "n_reached": 773
+    }
+  },
+  "exploitability_lower_bound_mb": 2.489729695558107,
+  "infoset_count": 113993,
+  "iterations_achieved": 250,
+  "iterations_requested": 250,
+  "lambda_abs_pooled": 0.6527609288976187,
+  "lambda_abs_seat0": 0.6263379888355071,
+  "lambda_abs_seat1": 0.6769042603828384,
+  "lambda_realised_abs": 0.7427868644364726,
+  "nashconv_checkpoints": {
+    "125": {
+      "achieved_iteration": 125,
+      "avg_mb": 9.577362850800908,
+      "current_mb": 18.178702735048514
+    },
+    "250": {
+      "achieved_iteration": 250,
+      "avg_mb": 4.979459391116214,
+      "current_mb": 24.530629074320466
+    }
+  },
+  "nashconv_mb": 4.979459391116214,
+  "node_count": 441369,
+  "play_length": {
+    "histogram": [
+      0,
+      0,
+      0,
+      303,
+      0,
+      581,
+      0,
+      0,
+      1,
+      45,
+      0,
+      34,
+      36
+    ],
+    "max": 12,
+    "mean": 5.033,
+    "median": 5.0,
+    "p90": 9.0,
+    "p99": 12.0
+  },
+  "stopping_rule_met": null,
+  "strategy": "avg",
+  "tau_abs": 0.5547213651262468,
+  "value_seat0": 0.9616665365574387,
+  "value_seat1": -0.9616665365574387
+}

@@ -1,0 +1,14 @@
+{
+  "blocks": 5,
+  "cells": [
+    "O4@0.400/0.50",
+    "O4@0.500/0.50"
+  ],
+  "ci_half_width_mb": 0.0,
+  "games": 300,
+  "label": "pilot; 0.4 vs 0.5 conditional lie rate against O4",
+  "mde_mb": 0.0,
+  "n_recommended": 20000,
+  "se_mb": 0.0,
+  "sigma_d": 0.0
+}
