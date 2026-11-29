@@ -100,6 +100,15 @@ class GameTree:
     total_is_actions: int
     infoset_n: np.ndarray
     infoset_kind: np.ndarray
+    # Lazily built solver indices; not part of the persisted game.
+    edge_node: np.ndarray | None = None
+    node_height: np.ndarray | None = None
+    height_levels: list[int] | None = None
+    edges_by_height: list[np.ndarray] | None = None
+    nodes_by_height: list[np.ndarray] | None = None
+    infoset_members: list[np.ndarray] | None = None
+    infoset_order: np.ndarray | None = None
+    forward_parts: list[tuple[np.ndarray, ...]] | None = None
 
     @property
     def n_edges(self) -> int:
