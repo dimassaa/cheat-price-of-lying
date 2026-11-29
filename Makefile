@@ -12,6 +12,8 @@ test:
 
 smoke:
 	$(PY) scripts/reproduce.py --smoke --workers 2 --out artifacts/smoke
+	mkdir -p reports
+	cp artifacts/smoke/reports/index.html artifacts/smoke/reports/explorer.html artifacts/smoke/reports/explorer_fallback.png reports/
 
 full:
 	$(PY) scripts/reproduce.py --full --workers $${WORKERS:-12} --out artifacts

@@ -85,6 +85,8 @@ def verify(artifacts: Path) -> dict:
     if not hist or sum(hist) <= 0:
         _fail("play-length histogram missing or empty")
     report = (artifacts / "reports" / "index.html")
+    if not report.exists() and Path("reports/index.html").exists():
+        report = Path("reports/index.html")
     if not report.exists():
         _fail("reports/index.html missing")
     text = report.read_text()
@@ -92,7 +94,10 @@ def verify(artifacts: Path) -> dict:
                    "No ε-Nash certificate"):
         if phrase not in text:
             _fail(f"report is missing {phrase!r}")
-    if not (artifacts / "reports" / "explorer.html").exists():
+    explorer = artifacts / "reports" / "explorer.html"
+    if not explorer.exists() and Path("reports/explorer.html").exists():
+        explorer = Path("reports/explorer.html")
+    if not explorer.exists():
         _fail("reports/explorer.html missing")
     return {"status": "ok", "surface_sha256": sha, "H1_recomputed": recomputed}
 

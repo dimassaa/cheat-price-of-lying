@@ -64,7 +64,9 @@ def make_figures(outdir: Path) -> None:
     outdir = Path(outdir)
     sumdir = outdir / "summaries"
     figdir = outdir / "figures"
-    repdir = outdir / "reports"
+    # SPEC section 6 puts the full run's HTML at reports/ in the repo root;
+    # the smoke run keeps its report inside artifacts/smoke/.
+    repdir = Path("reports") if outdir.name == "artifacts" else outdir / "reports"
     figdir.mkdir(parents=True, exist_ok=True)
     repdir.mkdir(parents=True, exist_ok=True)
 

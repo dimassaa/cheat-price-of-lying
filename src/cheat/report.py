@@ -33,7 +33,7 @@ def build_report(outdir: Path, *, mode: str, config: dict, digest: str) -> None:
     outdir = Path(outdir)
     sumdir = outdir / "summaries"
     figdir = outdir / "figures"
-    repdir = outdir / "reports"
+    repdir = Path("reports") if outdir.name == "artifacts" else outdir / "reports"
     repdir.mkdir(parents=True, exist_ok=True)
     hyp = _read_json(sumdir / "hypotheses.json")
     profile = _read_json(sumdir / "reduced_profile.json")
