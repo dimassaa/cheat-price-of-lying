@@ -79,34 +79,40 @@ matching cards. `k` is drawn from {1,2,3,4} with probabilities
 {.5,.3,.15,.05}, truncated to the hand and, on the truthful branch, to `a_r`.
 This is in the config digest as `lie_composition = "one_nonmatching_min"`.
 
-The challenge rule is the stated-pool heuristic:
+The challenge rule is the belief posterior of SPEC 3.4:
 
 ```
-P(claim true) = (1 - lambda_hat) * C(m_r, k) / C(u, k)
+p_ge(k) = sum_{j=k}^{min(m_r,u)} C(m_r,j) C(N-m_r,u-j) / C(N,u)
+p_0     = C(N-m_r,u) / C(N,u)
+P(false | k) = [lambda_hat (1-p_0) + p_0]
+               / [(1-lambda_hat) p_ge(k) + lambda_hat (1-p_0) + p_0]
 ```
 
-with `u` the opponent's pre-play hand size, `m_r` the deck copies of the claimed
-rank minus the challenger's own hand and own pile contribution, and `m_r`
-capped at `u`. O3 and O4 fix `lambda_hat` to the cell's lambda and differ only
-in counting; O6 uses a Beta posterior updated when it challenges and sees the
-cards; O1 never calls and O2 always calls.
+with `u` the opponent's pre-play hand size (after-play hand size `h` plus the
+claimed `k`), `N = deck - |challenger hand| - |challenger own pile|`, and
+`m_r` the claimed-rank copies not known to the challenger. Publicly revealed
+opponent cards are not subtracted: they remain candidates for the claim. The
+value is precomputed into an `(N, m_r, u, k)` table; a decision is one index and
+a few arithmetic operations. The policy challenges iff `P(false | k) >= tau_0`,
+with `tau_0 = 0.50` fixed. `tau` is the suspicion level `lambda_hat`, not a
+threshold.
 
-**Critical measured consequence (reported, not hidden).** Under this literal
-formula the full-game threshold opponents call almost always: for a typical
-26-card hand, `m_r` is about 2-4 against `u` about 26, so `P(false)` is well
-above 0.95 and every tau in the grid calls. The simulated full-game cells then
-stall to the 200-play cap and their EV is 0. This contradicts the spec's
-pre-spec expectation of a full-game lambda* near 0.1 and low cap mass. The code
-implements the formula as frozen; it does not silently replace it with a
-better-calibrated posterior. The smoke artifacts show the consequence and the
-Phase A report flags it as a spec-level blocker. Cost if the formula is wrong:
-the full-game response surfaces are degenerate and the headline is a
-stalling/null result; the honest fix is a new spec revision of the challenge
-rule, not a code edit inside this campaign.
+Two boundaries are exact: `p_ge = 0` gives `P(false) = 1`, and
+`lambda_hat = 1` gives `P(false) = 1`. The posterior is strictly increasing in
+`lambda_hat` for `p_ge > 0`; `posterior_diagnostics()` and
+`test_challenge_posterior_is_nondegenerate` assert the range and monotonicity.
+O3 and O4 fix `lambda_hat` to the cell's lambda and differ only in counting; O6
+uses a Beta posterior updated when it challenges and sees the cards; O1 never
+calls and O2 always calls. O5 uses the projected `lambda_abs`/`tau_abs` and is
+excluded from H4 as a mirror.
 
-Because `lambda_hat` for O3/O4 is the cell's lambda, the cell is a matchup of
-two policies that lie at the same rate, with different challenge rules. O5 uses
-the projected `lambda_abs`/`tau_abs` and is excluded from H4 as a mirror.
+**Challenge accounting defects fixed in revision 5.** Phase A used the actor's
+challenge parameters instead of the responder's (masked because every fixed
+opponent had threshold 0.5), and computed `u` as the challenger's hand size
+plus `k` rather than the opponent's pre-play hand size. Both are fixed here;
+`test_cell_is_seat_symmetric` and `test_lie_rate_matches_target_within_2pct`
+cover the responder path. The degeneracy gate of SPEC 4.5 is the guard that a
+remaining surface defect cannot reach the campaign.
 
 ## 5. Projection
 

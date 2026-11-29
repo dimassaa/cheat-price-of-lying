@@ -28,8 +28,10 @@ from .design import (
     is_corner,
     nearest_tau,
 )
+from .gate import GateFailure, gate_evaluate
 from .mapping import _profile_reach, project_profile
 from .pilot import run_pilot
+from .policies import TAU_0, _P_GE, posterior_diagnostics
 from .profile_sim import sample_profile
 from .reduced import build_reduced
 from .rules import FULL as FULL_DECK
@@ -117,8 +119,9 @@ def config_digest(cfg: Config) -> str:
         "reduced": {"ranks": 3, "suits": 3, "max_k": 3,
                     "max_plays": cfg.max_plays, "penalty": True},
         "full": {"cards": 52, "max_k": 4, "max_plays": 200},
-        "grid": {"lambda": list(LAMBDAS), "tau": list(TAUS),
+        "grid": {"lambda": list(LAMBDAS), "tau": list(TAUS), "tau_0": TAU_0,
                  "opponents": list(OPPONENTS)},
+        "challenge_rule": "belief_hypergeometric",
         "lie_composition": "one_nonmatching_min",
         "master_seed": cfg.master_seed,
         "iterations": cfg.cfr_iterations,
@@ -263,6 +266,42 @@ def _argmax_lambda(grid: dict, tau: float, opps: tuple[str, ...],
             best_v = v
             best = lam
     return float(best)
+
+
+def _gate_rows(cells, summaries, results, resamples: int) -> tuple[list[dict], dict]:
+    """Minimal surface rows and block grid for the degeneracy gate."""
+    rows = []
+    grid = {}
+    for cell, summ, res in zip(cells, summaries, results):
+        mean, lo, hi = bootstrap_mean(res["block_ev"], resamples=resamples,
+                                      seed=900 + cell.cell_id)
+        rows.append({
+            "lambda_param": cell.lambda_param, "tau": cell.tau,
+            "opponent": cell.opponent, "n_games": summ["n_games"],
+            "ev_mb": 1000.0 * mean, "ev_lo": 1000.0 * lo,
+            "ev_hi": 1000.0 * hi, "cap_mass": summ["cap_mass"],
+            "challenge_rate": summ["challenge_rate"],
+            "lambda_source": cell.lambda_source,
+        })
+        grid[(cell.lambda_param, cell.tau, cell.opponent)] = {
+            **summ, "block_ev": res["block_ev"],
+        }
+    return rows, grid
+
+
+def _gate_field_star(grid: dict, train_ids: tuple[int, ...]) -> dict[float, float]:
+    return {tau: _argmax_lambda(grid, tau, OPPONENTS, train_ids) for tau in TAUS}
+
+
+def _apply_gate(rows, field_star, pilot, outdir: Path, mode: str) -> dict:
+    gate_pilot = dict(pilot)
+    gate_pilot["mode"] = mode
+    gate_pilot["field_star"] = field_star
+    gate_pilot["posterior"] = pilot.get("posterior") or posterior_diagnostics()
+    gate = gate_evaluate(rows, gate_pilot)
+    (outdir / "gate.json").write_text(
+        json.dumps(gate, indent=2, sort_keys=True, default=_json_default) + "\n")
+    return gate
 
 
 def _cost_rows(grid: dict, field_star: dict[float, float], resamples: int,
@@ -792,11 +831,35 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
         "infoset_count": game.information_sets,
     }
 
-    # 2. Main grid plus H4 cells.
+    # 2. Pilot (sigma_d and the posterior diagnostics) before the gate.
     t0 = time.time()
-    deals = make_deals(FULL_DECK, cfg.master_seed, cfg.n_blocks, cfg.deals_per_block)
+    pilot = run_pilot(FULL_DECK, master_seed=cfg.master_seed,
+                      games=cfg.pilot_games, blocks=5)
+    timings["pilot_s"] = time.time() - t0
+
     cells = [CellSpec(c["cell_id"], c["opponent"], c["lambda_param"], c["tau"],
                       lambda_source=c["lambda_source"]) for c in grid_cells()]
+
+    # The full run gates a 2,000-game pilot surface before spending the
+    # 20,000-game grid; a failure stops the campaign here.
+    full_gate = None
+    gate_failure = None
+    if mode == "full":
+        pilot_deals = make_deals(FULL_DECK, cfg.master_seed, 10, 100)
+        pilot_results = _run_cells(cells, FULL_DECK, pilot_deals,
+                                   cfg.master_seed, cfg.workers)
+        pilot_summaries = [_cell_result_summary(r) for r in pilot_results]
+        pilot_rows, pilot_grid = _gate_rows(cells, pilot_summaries, pilot_results,
+                                            min(cfg.bootstrap, 1000))
+        pilot_star = _gate_field_star(pilot_grid, tuple(range(5)))
+        full_gate = _apply_gate(pilot_rows, pilot_star, pilot, outdir, "full")
+        if not full_gate["passed"]:
+            raise GateFailure("degeneracy gate failed on the full pilot: "
+                              + "; ".join(full_gate["failures"]))
+
+    # 3. Main grid plus H4 cells.
+    t0 = time.time()
+    deals = make_deals(FULL_DECK, cfg.master_seed, cfg.n_blocks, cfg.deals_per_block)
     h4 = [CellSpec(c["cell_id"], c["opponent"], c["lambda_param"], c["tau"],
                    lambda_source="abs", lambda_abs=c["lambda_abs"],
                    tau_abs=c["tau_abs"], opponent_lambda=c["opponent_lambda"])
@@ -821,9 +884,18 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
         surface_rows.append(_surface_row(cell, summ, res["block_ev"], cfg.n_blocks,
                                          cfg.bootstrap, 600 + cell.cell_id))
 
-    # 3. Field optima and cost curves.
-    field_star = {tau: _argmax_lambda(grid, tau, OPPONENTS, tuple(range(cfg.n_blocks // 2)))
-                  for tau in TAUS}
+    # 4. Field optima, gate, cost curves.
+    field_star = _gate_field_star(grid, tuple(range(cfg.n_blocks // 2)))
+    if mode == "full":
+        # The gate that authorises the campaign is the pilot gate above.
+        gate = full_gate
+    else:
+        gate = _apply_gate(surface_rows, field_star, pilot, outdir, "smoke")
+        # The smoke still writes its full artifact chain so the gate evidence
+        # can be inspected; it exits nonzero after the report is built.
+        gate_failure = None if gate["passed"] else GateFailure(
+            "degeneracy gate failed on the smoke surface: "
+            + "; ".join(gate["failures"]))
     cost_rows, field_costs = _cost_rows(grid, field_star, cfg.bootstrap, cfg.train_blocks, cfg.eval_blocks, 700)
     hyps = _hypotheses(grid, field_star, field_costs, cfg, reduced_profile)
 
@@ -867,14 +939,11 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
                         "n_games": int(r["block_ev"].size * 2 * o7_deals[0][0].shape[0])})
     timings["br_s"] = time.time() - t0
 
-    # 5. Robustness, pilot, validation.
+    # 5. Robustness.
     t0 = time.time()
     robustness = _robustness(cfg, FULL_DECK, deals, grid, field_star,
                              float(hyps.get('H1', {}).get('statistic') or 0.0))
     timings["robustness_s"] = time.time() - t0
-    t0 = time.time()
-    pilot = run_pilot(FULL_DECK, master_seed=cfg.master_seed, games=cfg.pilot_games, blocks=5)
-    timings["pilot_s"] = time.time() - t0
 
     # 6. Write summaries.
     out_sum = outdir / "summaries"
@@ -930,6 +999,8 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
         "surface_sha256": hashlib.sha256((out_sum / "surface.csv").read_bytes()).hexdigest(),
         "prereg_commit": _prereg_commit(), "sigma_d": pilot["sigma_d"],
         "mde_mb": pilot["mde_mb"], "lie_composition": "one_nonmatching_min",
+        "tau_0": TAU_0, "posterior_table_entries": int(_P_GE.size),
+        "degeneracy_gate": {"passed": gate["passed"], "failures": gate["failures"]},
         "train_blocks": list(cfg.train_blocks), "eval_blocks": list(cfg.eval_blocks),
         "br_n_games": cfg.br_games,
         "h1_delta_rule": "floor_to_grid(min(0.2, lambda*, 1-lambda*))",
@@ -980,6 +1051,9 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
         "sigma_d": pilot["sigma_d"],
         "mde_mb": pilot["mde_mb"],
         "lie_composition": "one_nonmatching_min",
+        "tau_0": TAU_0,
+        "posterior_table_entries": int(_P_GE.size),
+        "degeneracy_gate": {"passed": gate["passed"], "failures": gate["failures"]},
         "train_blocks": list(cfg.train_blocks),
         "eval_blocks": list(cfg.eval_blocks),
         "br_n_games": cfg.br_games,
@@ -989,6 +1063,8 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
     }
     (outdir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True, default=_json_default) + "\n")
+    if gate_failure is not None:
+        raise gate_failure
     return {"outdir": str(outdir), "manifest": manifest, "timings": timings}
 
 

@@ -42,6 +42,7 @@ def build_report(outdir: Path, *, mode: str, config: dict, digest: str) -> None:
     br = _read_csv(sumdir / "br.csv")
     pilot = _read_json(sumdir / "pilot.json")
     manifest = _read_json(outdir / "manifest.json") if (outdir / "manifest.json").exists() else {}
+    gate = _read_json(outdir / "gate.json") if (outdir / "gate.json").exists() else {}
 
     h1, h2, h3, h4, h5 = (hyp.get(k, {}) for k in ("H1", "H2", "H3", "H4", "H5"))
     rob = hyp.get("robustness", {})
@@ -73,6 +74,11 @@ def build_report(outdir: Path, *, mode: str, config: dict, digest: str) -> None:
                f"{h5.get('decision', 'n/a')}.")
     lb = profile.get("exploitability_lower_bound_mb", 0.0)
     cap = 100.0 * profile.get("cap_mass", 0.0)
+    if gate:
+        gate_line = ("passed" if gate.get("passed") else
+                     "FAILED: " + "; ".join(gate.get("failures", [])))
+    else:
+        gate_line = "not recorded"
     rob_rows = "".join(
         f"<tr><td>{k}</td><td>{v.get('check')}</td><td>{v.get('agree')}</td></tr>"
         for k, v in rob.items()
@@ -157,7 +163,7 @@ mean {_fmt(profile.get('play_length', {}).get('mean'), 1)}, median
 
 <h2>Card counting</h2>
 {img('f6_counting.png', 'Counting changes the value of lying',
-     'EV difference between the counting and no-counting threshold opponents at tau = 0.50; intervals combine the two cell intervals.')}
+     'EV difference between the counting and no-counting belief opponents at tau = 0.50; intervals combine the two cell intervals.')}
 <p>{h5_line}</p>
 
 <h2>Robustness</h2>
@@ -169,9 +175,12 @@ mean {_fmt(profile.get('play_length', {}).get('mean'), 1)}, median
 {img('f8_play_length.png', 'Play length distribution',
      'Play-length histogram for the full-game grid and the CFR average profile; annotations give the CFR mean and cap mass. Cap/stalling is a property of the rule variant.')}
 
+<h2>Degeneracy gate</h2>
+<p>Preregistered G1-G6: {gate_line}.</p>
+
 <h2>Threats to validity</h2>
 <ul>
-<li>The challenge rule is the stated-pool heuristic, not an exact posterior; it ignores rank scarcity and the pile split. Its error is measured on a clean 9-card fixture and is reported in the test suite.</li>
+<li>The challenge rule is a one-line belief posterior about the opponent's lie rate, backed by a precomputed hypergeometric table. It is not an exact belief over hand shapes and still ignores the face-down pile split; its values are checked against brute-force enumeration in the test suite.</li>
 <li>The reduced game is an abstraction (9 cards, 4/5 deal, forgotten public reveals). It is not the ruled 52-card game, and the CFR number is a lower bound only.</li>
 <li>The penalty card and the play cap are rule additions; both are disclosed, and the penalty/cap necessity proof is in the tests.</li>
 <li>The best-response operator is restricted to a 69-policy class; it is an approximate exploiter and a lower bound.</li>
