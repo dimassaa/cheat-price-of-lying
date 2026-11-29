@@ -20,7 +20,7 @@
     3,
     4
   ],
-  "git_commit": "b0c95eb09e21e02f70d73652ba32f9ed34785a86",
+  "git_commit": "17dfe7c0732815870c6c0dfb527423a82b3df925",
   "h1_delta_rule": "floor_to_grid(min(0.2, lambda*, 1-lambda*))",
   "infoset_count": 113993,
   "lie_composition": "one_nonmatching_min",
@@ -37,22 +37,22 @@
   "prereg_commit": "b0c95eb09e21e02f70d73652ba32f9ed34785a86",
   "python": "3.12.14",
   "sigma_d": 0.0,
-  "started_utc": "2026-11-29T22:12:13Z",
+  "started_utc": "2026-11-29T22:16:26Z",
   "surface_sha256": "0118030263e23b432fd8e61ba4ee49eb497ca073c0eb83afc50742db600e7553",
   "timings": {
-    "best_response_s": 6.281728267669678,
-    "br_s": 23.89287543296814,
-    "cfr_s": 21.362239122390747,
-    "figures_s": 1.251413106918335,
-    "grid_s": 38.89669942855835,
-    "pilot_s": 0.5936694145202637,
-    "reduced_build_s": 4.2548253536224365,
-    "report_s": 0.003032207489013672,
-    "robustness_s": 7.1474785804748535
+    "best_response_s": 6.260854721069336,
+    "br_s": 24.204149961471558,
+    "cfr_s": 21.097707509994507,
+    "figures_s": 1.2885856628417969,
+    "grid_s": 39.14515948295593,
+    "pilot_s": 0.6075401306152344,
+    "reduced_build_s": 4.228661298751831,
+    "report_s": 0.004599809646606445,
+    "robustness_s": 6.959377765655518
   },
   "train_blocks": [
     0,
     1
   ],
-  "wall_seconds": 104.67713379859924
+  "wall_seconds": 104.79481148719788
 }
