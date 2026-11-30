@@ -35,7 +35,7 @@ from .design import (
 )
 from .gate import GateFailure, gate_evaluate
 from .mapping import _profile_reach, project_profile
-from .pilot import run_pilot
+from .pilot import Z_POWER, run_pilot
 from .policies import UNIFORM_K_PROBS
 from .profile_sim import sample_profile
 from .reduced import build_reduced
@@ -167,6 +167,40 @@ def _json_default(o):
     if isinstance(o, np.bool_):
         return bool(o)
     raise TypeError(type(o))
+
+
+H1_BLOCK_COLUMNS = [
+    "block", "ev_mb_1.0_0.1", "ev_mb_0.0_0.1",
+    "ev_mb_1.0_0.9", "ev_mb_0.0_0.9", "interaction_mb",
+]
+
+
+def _h1_block_rows(grid: dict, cfg: Config) -> list[dict]:
+    """Per-block eval vectors for the four H1 cells.
+
+    Committing these rows lets a reader recompute the interaction and its
+    bootstrap interval without rerunning the campaign.  ``grid`` stores the
+    block vector in block-id order, so a row is addressed by the eval id.
+    """
+    rows = []
+    for block in cfg.eval_blocks:
+        vals = {
+            (1.0, 0.1): 1000.0 * float(grid[(1.0, 0.1)]["block_ev"][block]),
+            (0.0, 0.1): 1000.0 * float(grid[(0.0, 0.1)]["block_ev"][block]),
+            (1.0, 0.9): 1000.0 * float(grid[(1.0, 0.9)]["block_ev"][block]),
+            (0.0, 0.9): 1000.0 * float(grid[(0.0, 0.9)]["block_ev"][block]),
+        }
+        interaction = ((vals[(1.0, 0.1)] - vals[(0.0, 0.1)])
+                       - (vals[(1.0, 0.9)] - vals[(0.0, 0.9)]))
+        rows.append({
+            "block": block,
+            "ev_mb_1.0_0.1": vals[(1.0, 0.1)],
+            "ev_mb_0.0_0.1": vals[(0.0, 0.1)],
+            "ev_mb_1.0_0.9": vals[(1.0, 0.9)],
+            "ev_mb_0.0_0.9": vals[(0.0, 0.9)],
+            "interaction_mb": interaction,
+        })
+    return rows
 
 
 def _cell_result_summary(result: dict) -> dict:
@@ -348,6 +382,11 @@ def _hypotheses(grid: dict, cfg: Config, profile: dict) -> dict:
     blocks = {k: grid[(k[0], k[1])]["block_ev"][list(eval_ids)] for k in H1_CELLS}
     stat, lo, hi = interaction_contrast(blocks, resamples=resamples, seed=101)
     i_mb, i_lo, i_hi = 1000.0 * stat, 1000.0 * lo, 1000.0 * hi
+    # The campaign SE uses the 50 evaluation blocks; the pilot projection is
+    # optimistic because it scales by sqrt(games) across a changed block size.
+    block_diff = ((blocks[(1.0, 0.1)] - blocks[(0.0, 0.1)])
+                  - (blocks[(1.0, 0.9)] - blocks[(0.0, 0.9)]))
+    achieved_se = float(block_diff.std(ddof=1) / np.sqrt(block_diff.size))
     p_lambda = {}
     for c in C_GRID:
         base = grid[(0.0, c)]["block_ev"]
@@ -361,11 +400,13 @@ def _hypotheses(grid: dict, cfg: Config, profile: dict) -> dict:
         p_lambda[f"{c:.1f}"] = out_c
     out["H1"] = {
         "statistic": i_mb, "ci_lo": i_lo, "ci_hi": i_hi, "p": None,
-        "method": "paired block bootstrap over the 50 evaluation blocks, "
-                  "10,000 resamples; all four cells resampled together",
+        "method": f"paired block bootstrap over the {len(eval_ids)} evaluation blocks, "
+                  f"{resamples:,} resamples; all four cells resampled together",
         "n": int(len(eval_ids)),
         "decision": "supported" if (i_lo > 0.0 or i_hi < 0.0) else "not supported",
         "estimand": "I = [EV(1.0,0.1)-EV(0.0,0.1)] - [EV(1.0,0.9)-EV(0.0,0.9)]",
+        "achieved_se_mb": 1000.0 * achieved_se,
+        "achieved_mde_mb": Z_POWER * 1000.0 * achieved_se,
         "cells": {
             "EV(1.0,0.1)": 1000.0 * _mean_at(grid, 1.0, 0.1, eval_ids),
             "EV(0.0,0.1)": 1000.0 * _mean_at(grid, 0.0, 0.1, eval_ids),
@@ -792,6 +833,7 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
                        "play_length_median", "play_length_p90", "play_length_p99",
                        "play_length_max", "cap_mass", "cap_dominated", "lambda_source"]
     _write_csv(out_sum / "surface.csv", surface_rows, columns_surface)
+    _write_csv(out_sum / "h1_blocks.csv", _h1_block_rows(grid, cfg), H1_BLOCK_COLUMNS)
     _write_csv(out_sum / "cost_curve.csv", cost_rows,
                ["c", "lambda_star_param", "lambda_param", "cost_mb", "cost_lo",
                 "cost_hi", "one_sided"])
@@ -842,9 +884,11 @@ def run_experiment(mode: str = "smoke", workers: int = 1,
         "cfr_iterations_achieved": achieved, "cfr_avg_start": cfg.cfr_avg_start,
         "cfr_strategy": "avg", "cfr_stopping_rule_met": stopping,
         "bound_scope": "177060_infoset_abstraction", "max_plays": cfg.max_plays,
+        "full_max_plays": FULL_DECK.max_plays,
         "node_count": game.nodes, "infoset_count": game.information_sets,
         "n_cells": len(all_cells), "n_games": len(all_cells) * cfg.n_games_per_cell,
         "n_blocks": cfg.n_blocks, "deals_per_block": cfg.deals_per_block,
+        "bootstrap_resamples": cfg.bootstrap,
         "surface_sha256": hashlib.sha256((out_sum / "surface.csv").read_bytes()).hexdigest(),
         "prereg_commit": _prereg_commit(), "sigma_d": pilot["sigma_d"],
         "mde_mb": pilot["mde_mb"], "interaction_mde_mb": pilot["interaction_mde_mb"],
@@ -1009,11 +1053,17 @@ def _decisive_rows(game, sigma: np.ndarray) -> list[dict]:
 
 
 def _play_length_rows(grid_summaries: list[dict], profile_lengths: np.ndarray,
-                      max_plays: int) -> list[dict]:
+                      reduced_max_plays: int) -> list[dict]:
     rows = []
-    for source, lengths in (("full_grid", np.concatenate([s["lengths"] for s in grid_summaries])),
-                            ("cfr_avg", profile_lengths)):
-        counts, edges = np.histogram(lengths, bins=np.arange(0, max_plays + 2) - 0.5)
+    # The grid plays the full game (cap 200); the profile plays the reduced
+    # game (cap cfg.max_plays).  Binning both with the reduced cap dropped every
+    # long grid game, so each source now uses its own cap.
+    for source, lengths, cap in (
+        ("full_grid", np.concatenate([s["lengths"] for s in grid_summaries]),
+         FULL_DECK.max_plays),
+        ("cfr_avg", profile_lengths, reduced_max_plays),
+    ):
+        counts, edges = np.histogram(lengths, bins=np.arange(0, cap + 2) - 0.5)
         for i, c in enumerate(counts):
             rows.append({"source": source, "bin_lo": int(edges[i]),
                          "bin_hi": int(edges[i + 1]), "count": int(c)})

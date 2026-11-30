@@ -54,13 +54,36 @@ def test_surface_has_121_cells():
 
 
 def test_h1_interaction_recomputed():
+    import csv
+    with (SUMM / "h1_blocks.csv").open() as fh:
+        rows = list(csv.DictReader(fh))
     h1 = _load("hypotheses.json")["H1"]
-    cells = h1["cells"]
-    recomputed = ((cells["EV(1.0,0.1)"] - cells["EV(0.0,0.1)"])
-                  - (cells["EV(1.0,0.9)"] - cells["EV(0.0,0.9)"]))
+    assert len(rows) == h1["n"]
+    interactions = [float(r["interaction_mb"]) for r in rows]
+    recomputed = sum(interactions) / len(interactions)
     assert recomputed == pytest.approx(h1["statistic"], abs=1e-6)
+    for key, col in (
+        ("EV(0.0,0.1)", "ev_mb_0.0_0.1"), ("EV(1.0,0.1)", "ev_mb_1.0_0.1"),
+        ("EV(0.0,0.9)", "ev_mb_0.0_0.9"), ("EV(1.0,0.9)", "ev_mb_1.0_0.9"),
+    ):
+        mean = sum(float(r[col]) for r in rows) / len(rows)
+        assert mean == pytest.approx(h1["cells"][key], abs=1e-6)
     assert h1["ci_lo"] <= h1["statistic"] <= h1["ci_hi"]
     assert h1["decision"].startswith("supported") or "not supported" in h1["decision"]
+    assert h1["achieved_se_mb"] > 0.0
+    assert h1["achieved_mde_mb"] == pytest.approx(2.80 * h1["achieved_se_mb"], abs=1e-9)
+
+
+def test_banned_claims_lint_has_a_negative_case():
+    """Catches a lint that only needs a negation anywhere in the sentence: a
+    trailing 'not a draw' must not excuse a positive equilibrium claim."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import check_prose  # type: ignore
+
+    assert check_prose.check_text("The profile is an equilibrium.", "fixture")
+    assert check_prose.check_text("The profile is an equilibrium, not a draw.", "fixture")
+    assert not check_prose.check_text("The profile is not an equilibrium.", "fixture")
+    assert not check_prose.check_text("No equilibrium is computed.", "fixture")
 
 
 def test_cap_mass_is_reported_per_cell():

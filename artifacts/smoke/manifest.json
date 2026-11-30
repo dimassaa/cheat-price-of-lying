@@ -1,4 +1,5 @@
 {
+  "bootstrap_resamples": 500,
   "bound_scope": "177060_infoset_abstraction",
   "c_grid": [
     0.0,
@@ -40,6 +41,7 @@
     8,
     9
   ],
+  "full_max_plays": 200,
   "game_counts": {
     "gate_pilot": 1210000,
     "h4_cell": 200,

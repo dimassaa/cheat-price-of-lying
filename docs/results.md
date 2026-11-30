@@ -22,14 +22,19 @@ traceability table at the end maps every headline value to its file and key.
 | wall clock | 470.07 s (budget 900 s) | `manifest.json` |
 | degeneracy gate | passed | `manifest.json`, `gate_pilot.json` |
 
-The manifest field `max_plays = 16` is the **reduced-game** cap used by the CFR arm. The
-full game's cap is 200 and sits in the config digest as `full.max_plays = 200`; the digest
-is the authority for the rule configuration.
+The manifest fields `max_plays = 16` and `full_max_plays = 200` distinguish the
+**reduced-game** cap used by the CFR arm from the full game's R11 cap. The full-game cap
+also sits in the config digest as `full.max_plays = 200`; the digest is the authority for
+the rule configuration.
 
 Seeds flow from `numpy.random.SeedSequence`: deals use `[master_seed, 7101, block]`,
 simulation decisions use `[master_seed, 5501, cell_id, block]`. RB1 uses
 `master_seed = 771113`; the engine-validation sampler uses seed 777; bootstrap resamples
 use seed `600 + cell_id`. No global RNG state is read.
+
+Determinism: `surface.csv` and `cost_curve.csv` reproduce byte-identically from the seed
+tree. `convergence.csv` carries a wall-clock `seconds` column and is **not deterministic**;
+its gains, values and iteration counts reproduce, its timings do not.
 
 ## Commands
 
@@ -67,7 +72,12 @@ the spec's estimate was 119-157 ms/iteration.
 
 Smoke: `make smoke`, 2 workers, 63.42 s total (`artifacts/smoke/manifest.json`), 24,400
 grid games, 200 games/cell, 12-play reduced cap, 250 CFR+ iterations. The `make test`
-suite runs in about 20 s on this machine.
+suite runs in about 20 s on this machine. The committed smoke artifacts are the archival
+Phase-A run recorded in their manifest (`git_commit = 7565d29`, `prereg_commit = 09a1749`),
+not a rerun under the current preregistration. A fresh smoke run reproduces
+`surface.csv`, `cost_curve.csv`, `hypotheses.json` and `h1_blocks.csv` exactly;
+`convergence.csv` differs in its wall-clock `seconds` column and is excluded from the
+determinism claim.
 
 ## Experiment 1 - pilot (`sigma_d`, MDE, escalation check)
 
@@ -78,6 +88,12 @@ suite runs in about 20 s on this machine.
 - Results: `sigma_d = 0.9771`; single-contrast SE 6.909 mb; single-contrast MDE (80% power)
   19.345 mb; interaction SE 12.166 mb; projected interaction MDE **24.087 mb** at
   n = 20,000; `n_recommended = 20,000`; escalation to 40,000 **not** triggered.
+- Achieved interaction precision (from `h1_blocks.csv`): the 50 evaluation blocks give
+  `SE(I) = 11.13 mb` and an 80%-power MDE of **31.2 mb**. The preregistered projection
+  scaled the pilot SE by `sqrt(10,000/20,000)` as if block size were fixed, but the pilot
+  used 10 blocks x 500 deals and the campaign used 50 blocks x 100 deals, so 24.087 mb was
+  optimistic. Escalation was evaluated against the projection as written and did not fire;
+  the achieved MDE is above the 30 mb threshold.
 - Note: `sigma_d` exceeds the spec's working value 0.75 but is below the 1.0 escalation
   threshold, so the preregistered rule keeps n = 20,000.
 
@@ -132,11 +148,13 @@ suite runs in about 20 s on this machine.
 | decision | supported (CI excludes 0) | `hypotheses.json` H1.decision |
 
 All four H1 cells are re-read on each of 10,000 paired block-bootstrap resamples, so the
-contrast stays paired within a deal. The committed interaction MDE is 24.087 mb, so `I`
-is far above the design's resolution. The direction is the preregistered one: the value of
-maximal lying relative to honesty is higher when the challenger calls rarely. That does
-not mean lying pays: both premiums are strongly negative (-1309.8 mb at `c = 0.1` and
--1861.2 mb at `c = 0.9` on the evaluation blocks).
+contrast stays paired within a deal; the per-block vectors are committed in `h1_blocks.csv`.
+The pilot projected an interaction MDE of 24.087 mb, but the achieved H1 SE is 11.13 mb
+and the achieved 80%-power MDE is 31.2 mb (the pilot's 500-deal blocks do not scale to the
+campaign's 100-deal blocks by `sqrt(n)` alone). `I` is far above both. The direction is the
+preregistered one: the value of maximal lying relative to honesty is higher when the
+challenger calls rarely. That does not mean lying pays: both premiums are strongly negative
+(-1309.8 mb at `c = 0.1` and -1861.2 mb at `c = 0.9` on the evaluation blocks).
 
 The premium `P_lambda(c) = EV(lambda,c) - EV(0,c)` is in `hypotheses.json.H1.p_lambda`
 for all 11 x 11 points with 95% intervals. Its magnitude is not monotone in `c`: at
@@ -165,28 +183,31 @@ is no sign reversal anywhere. H2 is reported as a null finding, not a design fai
 
 ### H3 - asymmetry (corner-degenerate)
 
-| `c` | `lambda*(c)` | `delta` | `D(c)` mb | 95% CI | one-sided |
-|---|---|---|---|---|---|
-| 0.0 | 0.0 | 0.0 | 102.0 | 56.4 to 150.0 | yes |
-| 0.1 | 0.0 | 0.0 | 339.2 | 292.0 to 389.2 | yes |
-| 0.2 | 0.0 | 0.0 | 364.2 | 321.2 to 405.8 | yes |
-| 0.3 | 0.0 | 0.0 | 277.6 | 246.8 to 310.8 | yes |
-| 0.4 | 0.0 | 0.0 | 169.6 | 153.2 to 184.4 | yes |
-| 0.5 | 0.0 | 0.0 | 179.4 | 166.4 to 192.0 | yes |
-| 0.6 | 0.0 | 0.0 | 208.4 | 195.4 to 222.0 | yes |
-| 0.7 | 0.0 | 0.0 | 250.6 | 235.4 to 265.4 | yes |
-| 0.8 | 0.0 | 0.0 | 339.0 | 316.2 to 361.4 | yes |
-| 0.9 | 0.0 | 0.0 | 428.0 | 400.8 to 453.2 | yes |
-| 1.0 | 0.0 | 0.0 | 467.0 | 445.6 to 487.6 | yes |
+| `c` | `lambda*(c)` | `delta` | `D(c)` mb (0.2 rescaled) | one-step `C(0.1)` mb | 95% CI for `D` | one-sided |
+|---|---|---|---|---|---|---|
+| 0.0 | 0.0 | 0.0 | 102.0 | 51.0 | 56.4 to 150.0 | yes |
+| 0.1 | 0.0 | 0.0 | 339.2 | 169.6 | 292.0 to 389.2 | yes |
+| 0.2 | 0.0 | 0.0 | 364.2 | 182.1 | 321.2 to 405.8 | yes |
+| 0.3 | 0.0 | 0.0 | 277.6 | 138.8 | 246.8 to 310.8 | yes |
+| 0.4 | 0.0 | 0.0 | 169.6 | 84.8 | 153.2 to 184.4 | yes |
+| 0.5 | 0.0 | 0.0 | 179.4 | 89.7 | 166.4 to 192.0 | yes |
+| 0.6 | 0.0 | 0.0 | 208.4 | 104.2 | 195.4 to 222.0 | yes |
+| 0.7 | 0.0 | 0.0 | 250.6 | 125.3 | 235.4 to 265.4 | yes |
+| 0.8 | 0.0 | 0.0 | 339.0 | 169.5 | 316.2 to 361.4 | yes |
+| 0.9 | 0.0 | 0.0 | 428.0 | 214.0 | 400.8 to 453.2 | yes |
+| 1.0 | 0.0 | 0.0 | 467.0 | 233.5 | 445.6 to 487.6 | yes |
 
 Every `c` is a corner, so `delta = 0` and the two-sided `D(c)` is undefined; all 9 interior
 `c` levels are dropped from the pooled mean (`dropped_corners = 9`). The committed
 `pooled_D_mb = 0.0` with CI [0.0, 0.0] is a **sentinel for "not estimated"**, not a
-measured symmetry. Under the preregistered corner convention the table reports the
-one-sided cost of over-lying by one grid step, `D = 2000 * C(0.1)`, which is positive at
-every `c` and varies from 169.6 mb at `c = 0.4` to 428.0 mb at `c = 0.9`. The over/under
-asymmetry that H3 was written to test is **not identified** by this design; no sentence
-here claims that over-lying costs more than under-lying.
+measured symmetry. Under the preregistered corner convention the table reports the corner
+statistic `D = 2000 * C(0.1)`, rescaled to the 0.2 lie-rate reference change. The actual
+one-step loss from `lambda = 0.0` to `0.1` is `C(0.1) = D/2`: 169.6 mb at `c = 0.1`
+(95% CI 146.6 to 194.6) and 214.0 mb at `c = 0.9` (200.6 to 227.1). The rescaled `D` varies
+from 102.0 mb at `c = 0` to 467.0 mb at `c = 1.0`, with one-step losses from 51.0 to 233.5
+mb. `D` is not a one-step cost. The over/under asymmetry that H3 was written to test is
+**not identified** by this design; no sentence here claims that over-lying costs more than
+under-lying.
 
 ### H4 - abstraction point (descriptive, dropped)
 
@@ -329,13 +350,14 @@ surface and is reported as such. No cap-mass threshold gates the campaign.
 3. **RB2 disagrees.** The preregistered penalty-off variant flips the sign of `I`.
    Effect: the interaction is a property of the frozen penalty-card variant, and the
    article says so in the results and threats sections.
-4. **`manifest.max_plays = 16` is the reduced-game cap.** The full-game 200-play cap is in
-   the config digest. Effect: reporting-only; no number changes. The results file states
-   both caps explicitly.
+4. **`manifest.max_plays = 16` is the reduced-game cap.** The full-game 200-play cap is
+   explicit in `manifest.full_max_plays` and in the config digest. Effect: reporting-only;
+   no number changes. The results file states both caps explicitly.
 5. **`play_length.csv` grid histogram is incomplete** (0-16 bins, 3 games). Effect: f8 no
    longer uses it and plots the `surface.csv` per-cell statistics instead; no EV, interaction,
    H2, H3, H4 or CFR number uses this histogram. **Figure fixed in the docs pass; the CSV
-   binning fix is deferred until the next full run** (`IMPROVEMENTS.md`).
+   binning code is fixed to use the full-game cap, but the committed CSV remains the stale
+   Phase-C file until the next full run regenerates it** (`IMPROVEMENTS.md`).
 6. **Report prose and f6 title are regenerated.** The report's "Phase A artifact run"
    sentence now names the actual `mode`, and f6 is titled and captioned as the one-sided
    corner cost it plots. Both generator strings were corrected and `make report` rerun; the
@@ -347,8 +369,9 @@ surface and is reported as such. No cap-mass threshold gates the campaign.
 8. **Smoke sample size.** The committed smoke is 200 games/cell, not the spec's 100; the
    full campaign is spec-conformant at 20,000/cell. Effect: none on the campaign.
 9. **`sigma_d = 0.9771`** exceeds the spec's working 0.75 but is below the 1.0 escalation
-   threshold. Effect: n stays 20,000 and the achieved MDEs are 19.3 (single) and 24.1
-   (interaction) mb; effects below those are "not resolved by this design", never nulls.
+   threshold. Effect: n stays 20,000; the single-contrast MDE is 19.3 mb, the projected
+   interaction MDE is 24.1 mb, and the **achieved** interaction MDE is 31.2 mb. Effects
+   below about 31 mb are "not resolved by this design", never nulls.
 
 ## What is not measured or claimed
 
@@ -369,9 +392,12 @@ surface and is reported as such. No cap-mass threshold gates the campaign.
 | H1 interaction | 551.4 | `hypotheses.json` | `H1.statistic` |
 | H1 CI | 530.2 to 573.1 | `hypotheses.json` | `H1.ci_lo`, `H1.ci_hi` |
 | H1 n | 50 | `hypotheses.json` | `H1.n` |
+| H1 block vectors | 50 rows x 4 cells | `h1_blocks.csv` | all rows |
+| H1 achieved SE / MDE | 11.13 / 31.16 | `h1_blocks.csv` | derived: `sd(diff)/sqrt(50)`, `2.80 * SE` |
 | H1 cells | 546.8 / -763.0 / 861.2 / -1000.0 | `hypotheses.json` | `H1.cells` |
 | H2 interior / reversals | 0 / 0 | `hypotheses.json` | `H2.interior_count`, `H2.reversal_count` |
-| H3 per-c `D` | e.g. 339.2, 428.0 | `hypotheses.json` | `H3.per_c[*].D_mb` |
+| H3 per-c `D` (0.2 rescaled) | e.g. 339.2, 428.0 | `hypotheses.json` | `H3.per_c[*].D_mb` |
+| H3 one-step `C(0.1)` | e.g. 169.6, 214.0 | `cost_curve.csv` | rows `c=0.1/0.9`, `lambda_param=0.1` |
 | H3 dropped corners | 9 | `hypotheses.json` | `H3.dropped_corners` |
 | H4 gap | 1817.5 | `hypotheses.json` | `H4.statistic` |
 | H4 CI | 1810.4 to 1824.7 | `hypotheses.json` | `H4.ci_lo`, `H4.ci_hi` |
@@ -380,13 +406,14 @@ surface and is reported as such. No cap-mass threshold gates the campaign.
 | iterations | 2,500 | `manifest.json` | `cfr_iterations_achieved` |
 | nodes / infosets | 673,857 / 177,060 | `reduced_profile.json` | `node_count`, `infoset_count` |
 | `sigma_d` | 0.9771 | `pilot.json` | `sigma_d` |
-| MDE single / interaction | 19.345 / 24.087 | `pilot.json` | `mde_mb`, `interaction_mde_mb` |
+| MDE single / projected / achieved interaction | 19.345 / 24.087 / 31.164 | `pilot.json`; `h1_blocks.csv` | `mde_mb`, `interaction_mde_mb`; derived SE |
 | total wall | 470.07 | `manifest.json` | `wall_seconds` |
 | stage timings | see table | `timings.json` | each key |
 | robustness | see table | `hypotheses.json` | `robustness.RB1..RB4` |
 | cap mass / play length | per cell | `surface.csv` | `cap_mass`, `play_length_*` |
 
 Every value in README.md and ARTICLE.md appears in this table or in a row of the tables
-above, and every table row names its committed file. `make verify` recomputes the four H1
-cells, the interaction, every H3 `D(c)`, the H2 counts and the H4 gap from the summaries,
-and reruns one grid cell from the committed seeds.
+above, and every table row names its committed file. `make verify` recomputes the H1
+interaction and its bootstrap interval from the committed `h1_blocks.csv`, reruns all four
+H1 cells from the committed seeds, recomputes every H3 `D(c)`, the H2 counts and the H4 gap
+from the summaries, and checks the committed surface SHA-256.

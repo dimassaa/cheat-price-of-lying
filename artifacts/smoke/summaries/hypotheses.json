@@ -1,5 +1,7 @@
 {
   "H1": {
+    "achieved_mde_mb": 352.51099273639676,
+    "achieved_se_mb": 125.8967831201417,
     "cells": {
       "EV(0.0,0.1)": 639.9999999999999,
       "EV(0.0,0.9)": 880.0000000000001,
@@ -11,7 +13,7 @@
     "decision": "supported",
     "estimand": "I = [EV(1.0,0.1)-EV(0.0,0.1)] - [EV(1.0,0.9)-EV(0.0,0.9)]",
     "interaction_mde_mb": 24.086962817627672,
-    "method": "paired block bootstrap over the 50 evaluation blocks, 10,000 resamples; all four cells resampled together",
+    "method": "paired block bootstrap over the 5 evaluation blocks, 500 resamples; all four cells resampled together",
     "n": 5,
     "p": null,
     "p_lambda": {

@@ -23,7 +23,8 @@ BANNED = (
     "optimal call",
     "equilibrium call",
 )
-NEGATIONS = ("not ", "no ", "never", "without", "cannot", "isn't", "doesn't")
+NEGATIONS = ("not ", "no ", "never", "without", "cannot", "isn't", "doesn't",
+             "nothing", "neither", "nor ")
 
 
 class _Text(HTMLParser):
@@ -53,9 +54,13 @@ def check_text(text: str, label: str) -> list[str]:
     for s in sentences:
         low = s.lower()
         for phrase in BANNED:
-            if phrase.lower() in low:
-                if not any(n in low for n in NEGATIONS):
-                    errors.append(f"{label}: banned phrase {phrase!r} without a negation: {s[:160]}")
+            idx = low.find(phrase.lower())
+            if idx >= 0:
+                # Require the negation before the phrase.  A trailing clause
+                # like "... an equilibrium, not a draw" must not excuse the
+                # positive claim.
+                if not any(n in low[:idx] for n in NEGATIONS):
+                    errors.append(f"{label}: banned phrase {phrase!r} without a preceding negation: {s[:160]}")
         for phrase in ("exploitable by at least", "feasible-deviation gain"):
             if phrase in low and not re.search(r"\d", s):
                 errors.append(f"{label}: {phrase!r} without a number: {s[:160]}")

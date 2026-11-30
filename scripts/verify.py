@@ -13,8 +13,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from cheat.design import h3_delta, is_corner  # noqa: E402
+from cheat.design import h3_delta, is_corner, grid_cells  # noqa: E402
 from cheat.rules import FULL  # noqa: E402
+from cheat.stats import interaction_contrast  # noqa: E402
 from cheat.tournament import CellSpec, make_deals, run_cell  # noqa: E402
 
 
@@ -46,17 +47,62 @@ def verify(artifacts: Path) -> dict:
     if len(h4_rows) != 1:
         _fail(f"expected one H4 row, found {len(h4_rows)}")
 
-    # H1: recompute the four-cell interaction from the committed eval-block cells.
+    # H1: recompute the interaction and its bootstrap interval from the
+    # committed per-block evaluation vectors, then rerun the four cells from
+    # the manifest seeds.  Reading the cell means out of hypotheses.json would
+    # only repeat the committed arithmetic, not check an independent estimate.
     h1 = hyp["H1"]
-    cells = h1.get("cells", {})
-    required = ("EV(1.0,0.1)", "EV(0.0,0.1)", "EV(1.0,0.9)", "EV(0.0,0.9)")
-    if any(k not in cells for k in required):
-        _fail("H1 cells missing from hypotheses.json")
-    recomputed_i = ((float(cells["EV(1.0,0.1)"]) - float(cells["EV(0.0,0.1)"]))
-                    - (float(cells["EV(1.0,0.9)"]) - float(cells["EV(0.0,0.9)"])))
-    if abs(recomputed_i - float(h1["statistic"])) > 1e-5:
-        _fail(f"H1 interaction {recomputed_i} != committed {h1['statistic']}")
-    for lam, c in ((1.0, 0.1), (0.0, 0.1), (1.0, 0.9), (0.0, 0.9)):
+    h1_rows = _read_csv(summ / "h1_blocks.csv")
+    eval_ids = [int(b) for b in manifest.get("eval_blocks", [])]
+    if not eval_ids:
+        _fail("manifest is missing eval_blocks")
+    if [int(r["block"]) for r in h1_rows] != eval_ids:
+        _fail("h1_blocks.csv block ids do not match manifest eval_blocks")
+    if len(h1_rows) != int(h1["n"]):
+        _fail(f"h1_blocks.csv has {len(h1_rows)} rows, hypotheses says {h1['n']}")
+    col_for = {
+        (1.0, 0.1): "ev_mb_1.0_0.1",
+        (0.0, 0.1): "ev_mb_0.0_0.1",
+        (1.0, 0.9): "ev_mb_1.0_0.9",
+        (0.0, 0.9): "ev_mb_0.0_0.9",
+    }
+    blocks = {
+        key: np.asarray([float(r[col]) for r in h1_rows], dtype=np.float64) / 1000.0
+        for key, col in col_for.items()
+    }
+    stat, lo, hi = interaction_contrast(
+        blocks, resamples=int(manifest.get("bootstrap_resamples", 10000)), seed=101)
+    if abs(1000.0 * stat - float(h1["statistic"])) > 1e-6:
+        _fail(f"H1 block recomputation {1000.0 * stat} != committed {h1['statistic']}")
+    if abs(1000.0 * lo - float(h1["ci_lo"])) > 1e-6:
+        _fail(f"H1 bootstrap low {1000.0 * lo} != committed {h1['ci_lo']}")
+    if abs(1000.0 * hi - float(h1["ci_hi"])) > 1e-6:
+        _fail(f"H1 bootstrap high {1000.0 * hi} != committed {h1['ci_hi']}")
+    row_inter = np.asarray([float(r["interaction_mb"]) for r in h1_rows], dtype=np.float64)
+    if abs(float(row_inter.mean()) - float(h1["statistic"])) > 1e-6:
+        _fail("h1_blocks.csv interaction column does not average to the statistic")
+    diff = ((blocks[(1.0, 0.1)] - blocks[(0.0, 0.1)])
+            - (blocks[(1.0, 0.9)] - blocks[(0.0, 0.9)]))
+    achieved_se = 1000.0 * float(diff.std(ddof=1) / np.sqrt(diff.size))
+    if "achieved_se_mb" in h1 and abs(achieved_se - float(h1["achieved_se_mb"])) > 1e-6:
+        _fail("H1 achieved SE differs from the committed block vectors")
+
+    n_blocks = int(manifest.get("n_blocks", 0))
+    per_block = int(manifest.get("deals_per_block", 0))
+    if not n_blocks or not per_block:
+        _fail("manifest is missing n_blocks/deals_per_block")
+    deals = make_deals(FULL, int(manifest["master_seed"]), n_blocks, per_block)
+    cell_ids = {(c["lambda_param"], c["c"]): c["cell_id"] for c in grid_cells()}
+    for key, col in col_for.items():
+        spec = CellSpec(cell_ids[key], key[0], key[1])
+        res = run_cell(FULL, spec, deals, block_ids=eval_ids,
+                       master_seed=int(manifest["master_seed"]))
+        rerun = 1000.0 * np.asarray(res["block_ev"], dtype=np.float64)
+        committed = np.asarray([float(r[col]) for r in h1_rows], dtype=np.float64)
+        if rerun.shape != committed.shape or float(np.max(np.abs(rerun - committed))) > 1e-6:
+            _fail(f"H1 cell {key} rerun does not match h1_blocks.csv")
+
+    for lam, c in col_for:
         row = next((r for r in grid_rows
                     if abs(float(r["lambda_param"]) - lam) < 1e-9
                     and abs(float(r["c"]) - c) < 1e-9), None)
@@ -99,19 +145,8 @@ def verify(artifacts: Path) -> dict:
         if abs(gap - float(h4["statistic"])) > 1e-5:
             _fail(f"H4 gap {gap} != committed {h4['statistic']}")
 
-    # Rerun one grid cell from the manifest seeds; it must reproduce exactly.
-    n_blocks = int(manifest.get("n_blocks", 0))
-    per_block = int(manifest.get("deals_per_block", 0))
-    if n_blocks and per_block:
-        deals = make_deals(FULL, int(manifest["master_seed"]), n_blocks, per_block)
-        row = next((r for r in grid_rows
-                    if abs(float(r["lambda_param"])) < 1e-9
-                    and abs(float(r["c"])) < 1e-9), grid_rows[0])
-        cell = CellSpec(0, float(row["lambda_param"]), float(row["c"]))
-        res = run_cell(FULL, cell, deals, master_seed=int(manifest["master_seed"]))
-        ev = 1000.0 * float(res["block_ev"].mean())
-        if abs(ev - float(row["ev_mb"])) > 1e-6:
-            _fail(f"headline cell rerun {ev} != committed {row['ev_mb']}")
+    # Rerunning the four H1 cells above is the seed-level check; the committed
+    # surface hash still guards the descriptive grid.
 
     if not (0.0 <= float(profile.get("cap_mass", 0.0)) <= 1.0):
         _fail("cap_mass outside [0,1]")
@@ -136,7 +171,8 @@ def verify(artifacts: Path) -> dict:
     gate = json.loads((artifacts / "gate.json").read_text()) if (artifacts / "gate.json").exists() else {}
     if not gate.get("passed", False):
         _fail("committed degeneracy gate did not pass")
-    return {"status": "ok", "surface_sha256": sha, "H1_recomputed": recomputed_i,
+    return {"status": "ok", "surface_sha256": sha, "H1_recomputed": 1000.0 * stat,
+            "H1_se_mb": achieved_se, "H1_mde_mb": 2.80 * achieved_se,
             "gate": gate.get("passed")}
 
 

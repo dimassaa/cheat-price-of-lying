@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from cheat.stats import interaction_contrast
+
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "artifacts"
 SUMM = ART / "summaries"
@@ -26,6 +28,28 @@ def _load(name: str) -> dict:
 def _surface() -> list[dict]:
     with (SUMM / "surface.csv").open() as fh:
         return list(csv.DictReader(fh))
+
+
+def test_h1_blocks_recompute_headline():
+    """Catches a hand-edited hypotheses.json: the four H1 cells, the
+    interaction and its bootstrap interval must all fall out of the committed
+    per-block eval vectors."""
+    with (SUMM / "h1_blocks.csv").open() as fh:
+        rows = list(csv.DictReader(fh))
+    manifest = json.loads((ART / "manifest.json").read_text())
+    assert [int(r["block"]) for r in rows] == manifest["eval_blocks"]
+    columns = {
+        (1.0, 0.1): "ev_mb_1.0_0.1", (0.0, 0.1): "ev_mb_0.0_0.1",
+        (1.0, 0.9): "ev_mb_1.0_0.9", (0.0, 0.9): "ev_mb_0.0_0.9",
+    }
+    blocks = {k: [float(r[c]) / 1000.0 for r in rows] for k, c in columns.items()}
+    stat, lo, hi = interaction_contrast(blocks, resamples=10000, seed=101)
+    h1 = _load("hypotheses.json")["H1"]
+    assert 1000.0 * stat == pytest.approx(h1["statistic"], abs=1e-6)
+    assert 1000.0 * lo == pytest.approx(h1["ci_lo"], abs=1e-6)
+    assert 1000.0 * hi == pytest.approx(h1["ci_hi"], abs=1e-6)
+    assert h1["achieved_se_mb"] == pytest.approx(11.130065918355506, abs=1e-9)
+    assert h1["achieved_mde_mb"] == pytest.approx(31.164184571395413, abs=1e-9)
 
 
 def test_h1_interaction_headline():
@@ -97,6 +121,14 @@ def test_h3_is_corner_degenerate():
         assert row["D_mb"] > 0.0
     assert by_c[0.1]["D_mb"] == pytest.approx(339.2, abs=0.05)
     assert by_c[0.9]["D_mb"] == pytest.approx(428.0, abs=0.05)
+    # D is rescaled to a 0.2 lie-rate change; the actual one-step cost is D/2.
+    with (SUMM / "cost_curve.csv").open() as fh:
+        cost = {(float(r["c"]), float(r["lambda_param"])): float(r["cost_mb"])
+                for r in csv.DictReader(fh)}
+    assert cost[(0.1, 0.1)] == pytest.approx(169.6, abs=0.05)
+    assert cost[(0.9, 0.1)] == pytest.approx(214.0, abs=0.05)
+    assert cost[(0.1, 0.1)] == pytest.approx(by_c[0.1]["D_mb"] / 2.0, abs=1e-9)
+    assert cost[(0.9, 0.1)] == pytest.approx(by_c[0.9]["D_mb"] / 2.0, abs=1e-9)
 
 
 def test_h4_is_dropped():

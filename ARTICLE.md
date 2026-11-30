@@ -2,7 +2,7 @@
 
 ## Abstract
 
-Lying is never beneficial in the ruled two-player 52-card game of Cheat (penalty card,
+Lying is never beneficial in the measured policy family of the ruled two-player 52-card game of Cheat (penalty card,
 200-play cap): the premium over honesty is negative at all 110 policy cells
 with `lambda > 0`, every 95% interval excluding zero. We measure that premium over 121 cells:
 an 11-point conditional lie rate crossed with an 11-point fixed call probability `c`,
@@ -111,54 +111,52 @@ interval is a paired block bootstrap over the 50 evaluation blocks with 10,000 r
 supported if the 95% interval excludes zero. H2 counts interior optima and + to - reversals of
 adjacent differences with a +/-5 mb deadband; it is a count, not a p-value. H3 uses
 `delta = floor_to_0.1(min(0.2, lambda*, 1-lambda*))`; a corner `lambda*` is one-sided and
-dropped from the pooled mean. H4 is descriptive and is dropped if its gap exceeds 20 mb. The
-confirmatory family has one test, so Holm correction is vacuous.
+dropped from the pooled mean. H4 is descriptive and is dropped if its gap exceeds 20 mb.
 
 The pilot gives `sigma_d = 0.9771` and a minimum detectable effect of 19.345 mb at 80% power.
 The interaction's pilot standard error is 12.166 mb, so its projected MDE at n = 20,000 is
-24.087 mb, below the preregistered 30 mb escalation threshold. Interaction effects below
-24.1 mb are "not resolved by this design", not nulls.
+24.087 mb. That projection is optimistic: it scales the pilot SE by `sqrt(games)` as if the
+block size were unchanged, while the pilot used 10 blocks x 500 deals and the campaign used
+50 blocks x 100 deals. The achieved interaction SE on the evaluation blocks is 11.13 mb, an
+80%-power MDE of **31.2 mb**. Escalation was applied to the projected 24.087 mb and was not
+triggered; effects below about 31 mb are "not resolved by this design", not nulls.
 
-A three-predicate gate ran on 1,210,000 games before the campaign: no all-draw cell, at least
-three distinct EV orderings among the nine interior call probabilities at a +/-10 mb deadband,
-and an endpoint lie premium excluding zero at five or more call probabilities with a sign
-change or a range of at least 40 mb. It passed: no all-draw cell and a decisive fraction of
-1.000; exactly three distinct signatures, the narrowest pass; and the premium excluding zero at
-11 of 11 levels, a range of 1847.2 mb and no sign flip. A gate pass is a screen, not evidence
-for H1.
+A three-predicate gate on 1,210,000 games passed before the campaign: no all-draw cell, three
+distinct EV orderings at a +/-10 mb deadband (the narrowest pass), and an endpoint premium
+excluding zero at 11 of 11 levels with a 1847.2 mb range and no sign flip. A gate pass is a
+screen, not H1 evidence.
 
 The exploratory arm runs CFR+ for 2,500 iterations, with linear average weighting from
-iteration 100. Feasible deviations are constructed by an information-set-consistent argmax
-recursion and replayed by exact tree traversal at iterations 625, 1,250 and 2,500. The reported
-scalar is `G/2`, where `G = g_0 + g_1` is the sum of the two replayed gains, printed as
-"exploitable by at least `G/2` mb/game". The stopping rule is `G_avg(2500) <= 10` mb and
+iteration 100. Information-set-consistent feasible deviations are replayed by tree
+traversal at iterations 625, 1,250 and 2,500. The reported scalar is `G/2`, where
+`G = g_0 + g_1` is the sum of the two replayed gains, printed as "exploitable by at least
+`G/2` mb/game". The stopping rule is `G_avg(2500) <= 10` mb and
 `G_avg(2500) <= 0.75 * G_avg(1250)`.
 
 ## 5. Results
 
-The campaign ran in 470.07 s on 12 cores, producing 2,440,000 measured games
-(2,420,000 in the grid and 20,000 in the H4 cell), the figures and reports.
+The campaign ran in 470.07 s on 12 cores and produced 2,440,000 measured games
+(2,420,000 in the grid and 20,000 in the H4 cell).
 
 ### 5.1 The surface
 
 The EV range is -1000.0 to 975.0 mb/game. Exactly two cells
 have an interval covering zero: `(lambda = 0.0, c = 0.0)` at 1.7 mb [-12.8, 15.9], and
 `(lambda = 0.5, c = 1.0)` at -0.2 mb [-0.9, 0.4]. All other cells' intervals exclude zero. At
-nine interior call probabilities the EV is non-increasing within the +/-5 mb deadband, and
-the honest corner is best.
+nine interior call probabilities the EV is non-increasing within the +/-5 mb deadband.
 
 ![Figure 1](artifacts/figures/f3_surface.png)
 
 *Figure 1. Liar's EV in mb/game over the 11 x 11 grid; 20,000 games per cell on shared deals.
 Hatched cells have a 95% paired block-bootstrap interval covering zero; the cross marks the
-CFR projection, a reference only.*
+CFR projection.*
 
 ### 5.2 H1: the interaction is resolved
 
 On the evaluation blocks the four cells are EV(0.0,0.1) = 546.8, EV(1.0,0.1) = -763.0,
 EV(0.0,0.9) = 861.2 and EV(1.0,0.9) = -1000.0 mb/game. The interaction is `I = 551.4` mb/game
 with 95% CI 530.2 to 573.1, n = 50 evaluation blocks (10,000 games per cell), far above the
-interaction MDE of 24.087 mb. The direction is preregistered: the value of maximal lying
+achieved interaction MDE of about 31.2 mb. The direction is preregistered: the value of maximal lying
 relative to honesty is higher when the challenger calls rarely.
 
 The result is not that lying pays. The premium of maximal lying over honesty is -1309.8 mb at
@@ -181,18 +179,20 @@ liar never challenges and the penalty card gives a caught liar a direct cost.
 Because `lambda*(c) = 0` at every `c`, `delta = 0`, the two-sided contrast is undefined, and
 all 9 interior call probabilities are dropped from the pooled mean. The committed
 `pooled_D_mb = 0.0` with interval [0.0, 0.0] is a sentinel for "not estimated", not evidence of
-symmetry. The corner convention defines the one-sided cost of over-lying by one grid step,
-`D = 2000 * C(0.1)`, positive at every `c`: 339.2 mb at `c = 0.1` (95% CI 292.0 to 389.2) and
-428.0 mb at `c = 0.9` (400.8 to 453.2). The over/under asymmetry is not identified by this
-design. We report the corners and the one-sided numbers, and do not claim that over-lying
-costs more than under-lying.
+symmetry. The corner convention reports the one-sided cost of raising the lie rate from 0.0
+to 0.1: **169.6 mb/game** at `c = 0.1` (95% CI 146.6 to 194.6) and **214.0 mb/game** at
+`c = 0.9` (200.6 to 227.1). The committed statistic `D = 2000 * C(0.1)`, positive at every
+`c`, rescales that one-step loss to the 0.2 reference change: 339.2 mb/game at `c = 0.1`
+(292.0 to 389.2) and 428.0 mb/game at `c = 0.9` (400.8 to 453.2). `D` is not a one-step cost.
+The over/under asymmetry is not identified by this design, and no claim is made that
+over-lying costs more than under-lying.
 
 ### 5.5 H4 and the exploratory CFR+ arm
 
 The CFR average profile has `lambda_abs = 0.6623` and `c_abs = 0.5778`, nearest grid
 `c_g = 0.6`. Its measured cell at the profile's own lie rate has EV -850.7 mb against 966.8 mb
 at the full-game optimum `lambda*(0.6) = 0.0`: a gap of 1817.5 mb (95% CI 1810.4 to 1824.7),
-so H4 is dropped under the preregistered 20 mb rule. It does not affect the headline.
+so H4 is dropped under the preregistered 20 mb rule.
 
 The solver ran all 2,500 iterations in 311.81 s, inside the 330 s timeout. The average
 strategy's feasible-deviation gain falls from 11.118 mb at 625 iterations to 6.175 mb at 1,250
@@ -201,9 +201,8 @@ stopping rule is met: 1.948 <= 10 and 1.948 <= 0.75 x 6.175 = 4.631. The current
 noisier, so the average is reported and never substituted for.
 
 The number is a lower bound for two reasons: each replayed deviation is feasible, so its gain
-is at most the true best-response gain; and the abstraction is coarser than the finer 9-card
-game. The computation cannot supply the reverse inequality that a certificate would require.
-It is not an ε-Nash certificate, an equilibrium, or an upper bound, and it says
+is at most the true best-response gain, and the abstraction is coarser than the finer 9-card
+game. It is not an ε-Nash certificate, an equilibrium, or an upper bound, and it says
 nothing about the 52-card game.
 
 ### 5.6 Best responses and the cap
@@ -216,36 +215,32 @@ These are class-P lower bounds, biased upward.
 
 Mean play length rises monotonically with `c`, from 26.9 plays at `c = 0` to 160.0 at `c = 1`
 (unweighted means of the 11 lie rates at fixed `c`; per-cell values are in `surface.csv`), and
-mean cap mass rises from 0.000 to 0.602. Twenty-three cells exceed 50% cap mass, the maximum being 0.9981 at
-`(lambda = 0.5, c = 1.0)`, where EV is -0.2 mb [-0.9, 0.4] and mean play length is 199.9. That
-near-all-draw cell stays in every table and figure.
+mean cap mass rises from 0.000 to 0.602. Twenty-three cells exceed 50% cap mass, the maximum
+being 0.9981 at `(lambda = 0.5, c = 1.0)`, where EV is -0.2 mb [-0.9, 0.4] and mean play
+length is 199.9; that near-all-draw cell stays in every table and figure.
 
 ## 6. Robustness
 
-RB1 reruns the four H1 cells with `master_seed = 771113`,
-20,000 fresh games per cell (80,000 total): the interaction is 558.55 mb against 551.4, within
-two original 95% half-widths (42.86 mb), so RB1 agrees. The check is directional, not a 95%
-agreement test.
+RB1 reruns the four H1 cells with `master_seed = 771113` (80,000 fresh games): `I` = 558.55
+against 551.4, within two original 95% half-widths (42.86 mb), so RB1 agrees; the check is
+directional, not a 95% agreement test.
 
-RB2 removes the penalty card and raises the cap to 30, rerunning all 121 cells at 5,000 games
-per cell (605,000 games): the interaction is -796.4 mb and the pooled one-sided `D` is 271.8
-mb, so the sign of `I` flips. RB2 **disagrees**. The interaction is a property of the frozen
-penalty-card rule, not of Pagat Cheat without it; this is the most important robustness result
-and it narrows the claim.
+RB2 removes the penalty card and raises the cap to 30 (605,000 games): `I` = -796.4 mb and
+the pooled one-sided `D` = 271.8 mb, so the sign of `I` flips. RB2 **disagrees**. The
+interaction is a property of the frozen penalty-card rule, not of Pagat Cheat without it; this
+is the most important robustness result.
 
-RB3 replaces the mean with the median of blocks and adds the win rate at `c = 0.5`: the
-median-based interaction is 540.0 mb and `lambda*` at `c = 0.5` is 0.0 under mean, median and
-win rate, so RB3 agrees. RB4 replaces the claim-size distribution with a uniform draw over
-{1, 2, 3, 4} on 2,000-game subsamples per cell (242,000 games): the interaction is 943.5 mb and
-`lambda*` at `c = 0.5` stays 0.0, so RB4 agrees on its rule. The magnitude nearly doubles, so
+RB3's median-of-blocks interaction is 540.0 mb and `lambda*` at `c = 0.5` is 0.0 under mean,
+median and win rate, so RB3 agrees. RB4's uniform claim size gives `I` = 943.5 mb and keeps
+`lambda*` at `c = 0.5` at 0.0, so it agrees on its rule. The magnitude nearly doubles, so
 direction agrees while size does not.
 
 ## 7. Threats to validity
 
 The challenger is the strongest limitation: it calls with a fixed probability and ignores the
-claim size, the pile, its hand and the history. It cannot count, learn, bluff or adapt, and it
-is not a rational or Bayesian agent, so the interaction is a property of a one-parameter
-family and says nothing about a belief-based, rational or optimal caller.
+claim size, the pile, its hand and the history. It cannot count, learn, bluff or adapt and is
+not a rational or Bayesian agent, so the interaction is a property of a one-parameter family
+and says nothing about a belief-based, rational or optimal caller.
 
 The rule variant is the second limitation. The penalty and the cap are additions to Pagat. RB2
 shows that removing the penalty flips the interaction's sign, so the sign is not a property of
@@ -258,9 +253,9 @@ The CFR number is a feasible-deviation gain on a 9-card abstraction that forgets
 public-reveal ledger; it is a lower bound, not a closeness result. H4's 1817.5 mb gap shows that
 the moment projection does not predict the full-game optimum.
 
-The single confirmatory test has a 24.1 mb interaction MDE; smaller interactions are unresolved,
-not null. The per-cell surface is descriptive: only the four H1 cells and the two H2 counts
-carry a decision rule. There is no human play data; every policy is constructed.
+The confirmatory test has an achieved interaction MDE of about 31.2 mb (the pilot
+projection was 24.1 mb); smaller interactions are unresolved, not null. Only the four H1 cells
+and the two H2 counts carry a decision rule; there is no human play data.
 
 ## 8. Reproducibility
 
@@ -268,18 +263,23 @@ carry a decision rule. There is no human play data; every policy is constructed.
 470.07 s on the reference 12-core machine, inside the 900 s budget. Stage timings are 5.44 s
 for the pilot, 6.24 s for the reduced build, 311.81 s for CFR+, 14.26 s for the six
 best-response replays, 19.46 s for the gate pilot, 94.14 s for the grid and 11.58 s for the
-robustness battery. `make test` runs in about 20 s and `make verify` in 0.7 s.
+robustness battery. `make test` runs in about 20 s and `make verify` in about 6.3 s.
 
 `artifacts/manifest.json` records master seed 20261129, the config digest, versions, commands,
 timings, preregistration commit `4dc317b` and the SHA-256 of `surface.csv`. `surface.csv` holds
-the 121 grid rows plus the H4 row, and `hypotheses.json` holds H1-H4 and the robustness
-results; the other summaries and the eight figures are generated only from these inputs.
+the 121 grid rows plus the H4 row; `h1_blocks.csv` holds the 50 per-block evaluation vectors
+for the four H1 cells; `hypotheses.json` holds H1-H4 and the robustness results; the other
+summaries and the eight figures are generated only from these inputs.
 Determinism rests on the seed tree: deals use `SeedSequence([master_seed, 7101, block])`,
 decisions use `SeedSequence([master_seed, 5501, cell_id, block])`, and blocks are merged by
-cell id regardless of worker count. The byte-identical claim covers `surface.csv`,
-`cost_curve.csv` and `convergence.csv`. `make verify` reruns one grid cell from the committed
-seeds, checks the surface hash, and recomputes the H1 cells, every H3 `D(c)`, the H2 counts and
-the H4 gap. `make report` regenerates the figures from the committed summaries; the only
+cell id regardless of worker count. `surface.csv` and `cost_curve.csv` reproduce
+byte-identically. `convergence.csv` is **not deterministic**: it carries a wall-clock `seconds`
+column, so only its gains, values and iteration counts reproduce. `make verify` recomputes the
+H1 interaction and its bootstrap interval from `h1_blocks.csv`, reruns all four H1 cells from
+the committed seeds, checks the surface hash, and recomputes every H3 `D(c)`, the H2 counts and
+the H4 gap. The committed smoke artifacts are an archival Phase-A run (manifest
+`git_commit = 7565d29`, `prereg_commit = 09a1749`), not a run under the current
+preregistration. `make report` regenerates the figures from the committed summaries; the only
 remaining defect is the mis-binned `play_length.csv` grid histogram, which no figure uses
 (`IMPROVEMENTS.md`).
 
@@ -289,14 +289,14 @@ What is established: a 121-cell response surface for the ruled 52-card game, wit
 interaction of 551.4 mb/game (95% CI 530.2 to 573.1) at n = 50 evaluation blocks; a shape in
 which lying is pure downside, the premium over honesty is negative at all 110 cells with
 `lambda > 0`, and its price peaks at intermediate call probabilities; a null interior-optimum
-finding; a corner-degenerate asymmetry reported as untested rather than as symmetric; a
-play-length and cap-mass characterization of the rule variant; and a lower bound of 0.97
-mb/game on the abstraction profile's exploitability.
+finding; a corner-degenerate asymmetry reported as untested rather than symmetric; a
+play-length and cap-mass characterization; and a lower bound of 0.97 mb/game on the abstraction
+profile's exploitability.
 
 What is not established: any equilibrium, ε-Nash certificate, perfect-recall property or
-convergence guarantee; any statement about human play or about rational, counting or adaptive
-challengers; any solution of the 52-card game; any upper bound on the gap to it; and any claim
-that lying pays. The interaction is a property of the frozen penalty-card variant. Within those
+convergence guarantee; any statement about human play or rational, counting or adaptive
+challengers; any solution of the 52-card game or upper bound on its gap; and any claim that
+lying pays. The interaction is a property of the frozen penalty-card variant. Within those
 bounds, lying is a pure cost whose size depends on how often the opponent calls, and the
 dependence is a hump.
 

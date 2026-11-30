@@ -49,16 +49,15 @@ Tracked, never gitignored. Each item is a real deferral, not a silent drop.
     **Resolved in Phase C:** the campaign ran in 470.07 s on 12 workers; the
     stage timings are in `docs/results.md` and `artifacts/manifest.json`.
 13. **`play_length.csv` grid histogram is incomplete.** The full-game grid
-    records play lengths up to 200, but `_play_length_rows` bins them with
-    `cfg.max_plays = 16` (the reduced-game cap), so games longer than 16 plays
-    fall outside the histogram and only 3 games are counted. The per-cell
-    `play_length_*` columns in `surface.csv` are correct and are the values
-    quoted in the docs. **Resolved for the figure in the docs pass:** f8 now
-    plots the per-cell means from `surface.csv`, so no figure uses the
-    committed histogram. The binning bug in `_play_length_rows` is still
-    present and must be fixed (bin grid lengths with the full-game cap) before
-    the next full run regenerates the CSV. No EV or hypothesis number depends
-    on this histogram.
+    records play lengths up to 200, but the committed `_play_length_rows` binned
+    them with `cfg.max_plays = 16` (the reduced-game cap), so games longer than
+    16 plays fell outside the histogram and only 3 games were counted. The
+    per-cell `play_length_*` columns in `surface.csv` are correct and are the
+    values quoted in the docs. **Resolved in the figure** (f8 plots the
+    per-cell means from `surface.csv`) **and in the code** (`_play_length_rows`
+    now bins each source with its own cap). The committed CSV itself remains
+    the stale Phase-C file until the next full run regenerates it; no EV or
+    hypothesis number depends on it.
 14. **Report and figure captions need regeneration.** `reports/index.html`
     still carries the driver's sentence "This is a Phase A artifact run" when
     `mode = full`, and `f6_asymmetry.png` is titled "over-lying minus
@@ -70,7 +69,33 @@ Tracked, never gitignored. Each item is a real deferral, not a silent drop.
     numeric content is unchanged.
 15. **Manifest `max_plays` is the reduced-game cap.** The field is 16 while the
     full game's R11 cap is 200 (in the config digest as `full.max_plays`). A
-    reader can mistake it for the full-game cap. Fix: add an explicit
-    `full_max_plays` manifest field alongside `max_plays`.
+    reader could mistake it for the full-game cap. **Resolved in the final
+    review pass:** the manifest now carries an explicit `full_max_plays = 200`
+    alongside `max_plays`, and the generator writes it on every run.
 
+## Final-review dispositions (2026-11-30)
 
+The independent final review (`final-cheat.md`) raised C1, I1-I3 and M1-M6.
+Addressed in this pass: the H3 wording now separates the actual one-step cost
+from the 0.2-rescaled `D`; the achieved interaction SE/MDE (11.13/31.2 mb)
+sits beside the pilot projection; `h1_blocks.csv` and the four-cell seed rerun
+make H1 reproducible through `make verify`; the false `convergence.csv`
+byte-identical claim is removed; CI runs `verify` on the smoke artifacts; f1,
+f2, f5 and f7 captions carry n and interval meaning; the scope wording says
+"measured policy family" and "runs CFR+ on the abstraction"; the prose lint
+needs a preceding negation and has a negative test.
+
+Residual, deliberate deferrals:
+
+16. **G2 remains a narrow screen.** It passes with exactly three ordering
+    signatures that differ only in trailing deadbanded zeros. This is disclosed
+    in `docs/results.md` and is not evidence for H1; the preregistered predicate
+    was not tuned.
+17. **The committed `play_length.csv` is stale.** The generator is fixed, but
+    the committed file cannot be regenerated without another full campaign; f8
+    and every hypothesis use the correct per-cell values instead.
+18. **The committed smoke manifest is archival.** It records `git_commit =
+    7565d29` and `prereg_commit = 09a1749`, while the full campaign is
+    `4dc317b`; it is labelled as an archival Phase-A run in the prose rather
+    than rewritten, because rewriting provenance would be worse than disclosing
+    it.

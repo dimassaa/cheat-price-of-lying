@@ -25,9 +25,12 @@ training blocks is the honest corner `lambda*(c) = 0.0` at all 11 call probabili
 over/under asymmetry (H3) is **corner-degenerate by construction**: every interior `c`
 has `lambda* = 0`, `delta = 0`, and the two-sided contrast is undefined. The pooled
 asymmetry is therefore not estimated; the committed `0.0` with CI [0, 0] is a sentinel,
-not a measurement of symmetry. The one-sided convention is reported instead: over-lying
-by one grid step costs 339.2 mb/game at `c = 0.1` (95% CI 292.0 to 389.2) and 428.0
-mb/game at `c = 0.9` (95% CI 400.8 to 453.2).
+not a measurement of symmetry. The one-sided convention is reported instead: raising the
+lie rate from 0.0 to 0.1 costs **169.6 mb/game** at `c = 0.1` (95% CI 146.6 to 194.6) and
+**214.0 mb/game** at `c = 0.9` (200.6 to 227.1). The committed corner statistic
+`D = 2000 * C(0.1)` rescales that one-step loss to the 0.2 reference change, so it is
+339.2 mb/game at `c = 0.1` (292.0 to 389.2) and 428.0 mb/game at `c = 0.9` (400.8 to 453.2);
+`D` is a rescaled quantity, not a one-step cost.
 
 No sentence in this repository claims that lying pays.
 
@@ -50,7 +53,7 @@ about a rational challenger, an optimal call probability, or an equilibrium of t
 challenge decision, and no number generalises to the 52-card game's equilibrium or to
 human play.
 
-The secondary CFR+ arm is **exploratory**. It solves an acknowledged 177,060-information-set 9-card
+The secondary CFR+ arm is **exploratory**. It runs CFR+ on an acknowledged 177,060-information-set 9-card
 abstraction (3 ranks x 3 suits, 4/5 deal, 16-play cap) that also forgets the public-reveal
 ledger. Its 2,500-iteration average profile is **exploitable by at least 0.97 mb/game**
 (feasible-deviation gain `G` = 1.95 mb/game, reported as `G/2`). That number is a lower
@@ -77,15 +80,22 @@ frequent caller, in mb/game. `n` is the number of paired evaluation blocks; each
 | H2 interior optima | 0 of 9 interior `c` | - | 50 blocks | `hypotheses.json` |
 | H2 + to - reversals | 0 of 9 interior `c` | - | 50 blocks | `hypotheses.json` |
 | H3 pooled asymmetry | not estimable (9 of 9 interior `c` dropped as corners) | - | 50 blocks | `hypotheses.json` |
-| H3 one-sided over-lying cost at `c = 0.1` | 339.2 mb/game | 292.0 to 389.2 | 50 blocks | `hypotheses.json` |
-| H3 one-sided over-lying cost at `c = 0.9` | 428.0 mb/game | 400.8 to 453.2 | 50 blocks | `hypotheses.json` |
+| H3 one-step over-lying cost at `c = 0.1` (`lambda` 0.0 to 0.1) | 169.6 mb/game | 146.6 to 194.6 | 50 blocks | `cost_curve.csv` |
+| H3 one-step over-lying cost at `c = 0.9` (`lambda` 0.0 to 0.1) | 214.0 mb/game | 200.6 to 227.1 | 50 blocks | `cost_curve.csv` |
+| H3 corner statistic `D = 2000*C(0.1)`, rescaled to a 0.2 lie-rate change, at `c = 0.1` | 339.2 mb/game | 292.0 to 389.2 | 50 blocks | `hypotheses.json` |
+| H3 corner statistic `D`, rescaled to a 0.2 lie-rate change, at `c = 0.9` | 428.0 mb/game | 400.8 to 453.2 | 50 blocks | `hypotheses.json` |
 | H4 point gap | 1817.5 mb/game, dropped under R3.6 | 1810.4 to 1824.7 | 50 blocks | `hypotheses.json` |
 | CFR average-profile exploitability | at least 0.97 mb/game | deterministic | 2,500 iterations | `reduced_profile.json` |
 
 The four H1 cells on the evaluation blocks are EV(0.0,0.1) = 546.8, EV(1.0,0.1) = -763.0,
 EV(0.0,0.9) = 861.2 and EV(1.0,0.9) = -1000.0 mb/game. The single-contrast MDE at
-n = 20,000 is 19.3 mb and the interaction MDE is 24.1 mb (pilot `sigma_d` = 0.9771); the
-escalation to n = 40,000 was not triggered.
+n = 20,000 is 19.3 mb. The pilot projected an interaction MDE of 24.1 mb, but the achieved
+precision is weaker: the paired-block SE of `I` on the 50 evaluation blocks is 11.13 mb,
+so the achieved 80%-power MDE is **31.2 mb** (`2.80 * SE`). The projection scaled the pilot
+SE by `sqrt(10,000/20,000)` as if the block size were unchanged, but the pilot used
+10 blocks x 500 deals while the campaign used 50 blocks x 100 deals, so 24.1 mb was
+optimistic. Escalation was applied to the projection as written and was not triggered; the
+achieved design resolves interactions of roughly 31 mb or larger, not 24 mb.
 
 Robustness verdicts (all four preregistered): RB1 independent seed split **agrees**
 (`I` = 558.6 vs 551.4); RB2 penalty off / 30-play cap **disagrees** (`I` = -796.4, sign
@@ -102,7 +112,7 @@ is the lie premium by call probability. Both are generated from the committed su
 
 Reference machine: 12 logical cores, Linux, Python 3.12.14, numpy 2.5.5. Measured wall
 times from the committed run: full **470.1 s** (12 workers, budget 900 s), smoke **63.4 s**
-(2 workers, budget 180 s), `make verify` **0.7 s**, `make test` about **20 s**.
+(2 workers, budget 180 s), `make verify` about **6.3 s**, `make test` about **20 s**.
 
 ```bash
 make setup      # uv venv --python 3.12 and install runtime/dev dependencies
@@ -110,7 +120,7 @@ make test       # pytest: rules, solver, statistics, determinism, headline, docs
 make smoke      # scaled end-to-end run -> artifacts/smoke/, < 3 min
 make gate       # authoritative 10,000-game/cell degeneracy pilot -> artifacts/gate.json
 make full       # the campaign -> artifacts/, < 15 min on 12 cores
-make verify     # recompute the headline, H3 numbers, H4 gap and surface hash
+make verify     # recompute H1 from the block vectors and seeds, H3 numbers, H4 gap, surface hash
 make report     # regenerate figures, report and explorer from committed summaries
 ```
 
@@ -121,6 +131,8 @@ Everything runs offline after setup. The packed artifact map:
 - `artifacts/summaries/surface.csv` - 121 grid rows plus the H4 row; EV with CIs,
   realised lie and call rates, pile size, play length, cap mass.
 - `artifacts/summaries/hypotheses.json` - H1-H4, the `P_lambda(c)` profile, robustness.
+- `artifacts/summaries/h1_blocks.csv` - the 50 per-evaluation-block vectors for the four H1
+  cells and their interaction; the input for recomputing the headline and its bootstrap.
 - `artifacts/summaries/cost_curve.csv`, `br.csv`, `convergence.csv`,
   `reduced_profile.json`, `pilot.json`, `timings.json`, `decisive.csv`,
   `validation.csv`, `play_length.csv`, `reduced_strategy.csv`.
@@ -136,9 +148,15 @@ Everything runs offline after setup. The packed artifact map:
 - `reports/index.html` - self-contained static report; `reports/explorer.html` - the
   interactive surface explorer, with `reports/explorer_fallback.png`.
 
-Byte-identical reproduction is the claim for `surface.csv`, `cost_curve.csv` and
-`convergence.csv`; `make verify` re-runs one headline cell from the committed seed tree
-and checks the committed surface SHA-256.
+`surface.csv` and `cost_curve.csv` reproduce byte-identically from the committed seed tree.
+`convergence.csv` contains a wall-clock `seconds` column and is **not deterministic**, so it
+is excluded from the byte-identical claim; its gains, values and iteration counts are
+reproducible, its timings are not. `make verify` recomputes the H1 interaction and its
+bootstrap interval from the committed `h1_blocks.csv`, reruns all four H1 cells from the
+committed seeds, and checks the committed surface SHA-256. The committed smoke artifacts are
+an archival Phase-A run (manifest `git_commit = 7565d29`, `prereg_commit = 09a1749`), not a
+run under the current preregistration; a fresh smoke run reproduces their scientific
+summaries exactly, with the same timing-column exception.
 
 ## Limitations
 

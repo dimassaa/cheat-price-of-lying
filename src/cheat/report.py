@@ -173,30 +173,30 @@ mean {_fmt(profile.get('play_length', {}).get('mean'), 1)}, median
      'P_lambda(c) = EV(lambda,c) - EV(0,c) for all 11 lie rates; the ribbon is the 95% paired block-bootstrap band at lambda = 1 and the orange points mark the four H1 cells.')}
 
 <h2>Cost of deviating in lie rate</h2>
-<table><thead><tr><th>c</th><th>lambda* (training)</th><th>delta</th><th>D(c) mb</th>
+<table><thead><tr><th>c</th><th>lambda* (training)</th><th>delta</th><th>D(c) mb (0.2 rescaled)</th>
 <th>one-sided</th></tr></thead><tbody>{cost_rows}</tbody></table>
 {img('f6_asymmetry.png', 'One-sided cost of over-lying from the honest corner',
-     'D(c) = 2000 x [EV(0,c) - EV(0.1,c)] in mb/game (1000 mb = 1 game): the one-sided cost of raising the lie rate by one grid step from the honest corner lambda* = 0, rescaled to the 0.2 reference change. All 11 c levels have a corner optimum, so the two-sided over/under contrast is undefined and no c is pooled. Points are means over n = 50 evaluation blocks (10,000 games per cell); bands are 95% paired block-bootstrap intervals (10,000 resamples), and every band excludes zero.')}
+     'D(c) = 2000 x [EV(0,c) - EV(0.1,c)] in mb/game (1000 mb = 1 game): the corner statistic rescaled to the 0.2 reference change. It is not the one-step cost; the actual one-step loss from lambda* = 0 to 0.1 is D/2 = 1000 x [EV(0,c) - EV(0.1,c)]. All 11 c levels have a corner optimum, so the two-sided over/under contrast is undefined and no c is pooled. Points are means over n = 50 evaluation blocks (10,000 games per cell); bands are 95% paired block-bootstrap intervals (10,000 resamples), and every band excludes zero.')}
 
 <h2>Secondary CFR+ arm</h2>
 <table><thead><tr><th>strategy</th><th>achieved iteration</th><th>G (mb)</th>
 <th>exploitability lower bound G/2 (mb)</th></tr></thead><tbody>{conv_rows}</tbody></table>
 {img('f1_convergence.png', 'Feasible deviation gain over iterations',
-     'Feasible-deviation gain G in mb/game at the achieved checkpoints for the average and current strategies. The dotted T^-1/2 line is a visual reference only, not a claimed convergence rate.')}
+     'Feasible-deviation gain G in mb/game at the achieved checkpoints for the average and current strategies. The solve is deterministic (12 enumerated deals, 2,500 iterations; no sampling interval). The dotted T^-1/2 line is a visual reference only, not a claimed convergence rate.')}
 {img('f2_reduced_strategy.png', 'Reduced profile by class',
-     'Average-profile lie choice by rank and challenge probability by information-set class on the 9-card abstraction. Probabilities are exact for the computed profile.')}
+     'Average-profile lie choice by rank and challenge probability by information-set class on the 9-card abstraction. Probabilities are exact for the computed profile (deterministic solve; no sampling interval).')}
 
 <h2>Best responses within the 121-policy class</h2>
 <table><thead><tr><th>role</th><th>target</th><th>best parameter</th><th>EV mb</th><th>95% CI</th></tr></thead><tbody>{br_rows}</tbody></table>
 {img('f5_exploitability.png', 'In-class best-response payoff',
-     'Both directions are read off the full cross product with no extra games. They are best responses within the 121-policy class P, hence lower bounds on true exploitability; the selected cell is selection-biased.')}
+     'Both directions are read off the full 121-cell grid (121 cells x 20,000 games per cell; no extra games). The selected cell has its own 95% paired block-bootstrap interval shown, not an interval for the argmax. They are best responses within the 121-policy class P, hence lower bounds on true exploitability; the selected cell is selection-biased.')}
 
 <h2>Robustness</h2>
 <table><thead><tr><th>check</th><th>what</th><th>comparison</th><th>agrees</th></tr></thead><tbody>{rob_rows}</tbody></table>
 
 <h2>Engine validation and play length</h2>
 {img('f7_engine_validation.png', 'Engine validation',
-     'Exact tree value versus sampled value for uniform, average and current profiles on the reduced game; error bars are one standard error.')}
+     'Exact tree value versus sampled value for uniform, average and current profiles on the reduced game (5,000 sampled games per profile, seed 777); error bars are one standard error.')}
 {img('f8_play_length.png', 'Per-cell play length and cap mass',
      'Left: per-cell mean play length (plays per game) for all 121 full-game grid cells, 20,000 games per cell, cap 200 plays; points are cells and the line is the unweighted mean of the 11 lie rates at each c. Right: mean cap mass (fraction of games reaching the 200-play cap) over the same 11 cells per c. Both are descriptive properties of the rule variant: no confidence interval is estimated, and no cell is gated or filtered.')}
 
@@ -220,8 +220,9 @@ are produced only by code from the committed seeds and config digest; the manife
 digest, versions, timings and the preregistration commit. An interactive explorer is at
 <a href="explorer.html">explorer.html</a>.</p>
 <p>Pilot sigma_d {_fmt(pilot.get('sigma_d'), 4)}; recommended n {pilot.get('n_recommended')};
-single-contrast MDE {_fmt(pilot.get('mde_mb'))} mb/game; interaction MDE
-{_fmt(pilot.get('interaction_mde_mb'))} mb/game.</p>
+single-contrast MDE {_fmt(pilot.get('mde_mb'))} mb/game; projected interaction MDE
+{_fmt(pilot.get('interaction_mde_mb'))} mb/game; achieved interaction MDE
+{_fmt(h1.get('achieved_mde_mb'))} mb/game (SE {_fmt(h1.get('achieved_se_mb'))} mb/game).</p>
 </body></html>
 """
     (repdir / "index.html").write_text(html)

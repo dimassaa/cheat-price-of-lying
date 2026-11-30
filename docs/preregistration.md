@@ -165,3 +165,13 @@ set are not knobs.
 The committed smoke artifacts are a scaled run (200 games per cell, 12-play
 reduced cap, 250 CFR+ iterations) used to exercise the full code path. They are
 not the preregistered campaign and are labelled `mode: smoke` in the manifest.
+
+## Post-campaign note (not part of the preregistration)
+
+Added 2026-11-30 after the campaign, for the record. The projection above scales the
+pilot interaction SE by `sqrt(n_pilot / n_campaign)` as if the block size were fixed.
+The pilot used 10 blocks x 500 deals; the campaign used 50 blocks x 100 deals, so the
+projection was optimistic. The achieved evaluation-block SE of `I` is 11.13 mb and the
+achieved 80%-power interaction MDE is 31.2 mb, above the 30 mb escalation threshold. The
+escalation rule was applied to the projected 24.087 mb as written and did not fire; the
+frozen decision stands. This note corrects the reported precision, not the rule.
