@@ -1,0 +1,24 @@
+{
+  "blocks": 10,
+  "cells": [
+    "lambda=0.0/c=0.1",
+    "lambda=1.0/c=0.1",
+    "lambda=0.0/c=0.9",
+    "lambda=1.0/c=0.9",
+    "lambda=0.4/c=0.5",
+    "lambda=0.5/c=0.5"
+  ],
+  "ci_half_width_mb": 13.541716663917486,
+  "deals_per_block": 500,
+  "games": 10000,
+  "interaction_mb": 544.5,
+  "interaction_mde_at_20000_mb": 24.086962817627672,
+  "interaction_mde_mb": 24.086962817627672,
+  "interaction_mde_ok": true,
+  "interaction_se_pilot_mb": 12.165753390380539,
+  "label": "pilot; H1 corners plus the c=0.5 adjacent pair",
+  "mde_mb": 19.34530951988212,
+  "n_recommended": 20000,
+  "se_mb": 6.909039114243615,
+  "sigma_d": 0.9770856818329516
+}

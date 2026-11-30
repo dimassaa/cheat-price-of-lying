@@ -1,0 +1,3 @@
+threshold,n_reached,n_decisive,fraction,actions_ge2,actions_ge3
+0.001,1017,406,0.3992133726647001,406,193
+1e-05,1017,422,0.41494591937069814,422,196
