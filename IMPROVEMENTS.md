@@ -46,4 +46,27 @@ Tracked, never gitignored. Each item is a real deferral, not a silent drop.
 12. **Full-run budget not measured.** `make full` was not run in Phase A. The
     gate, sigma_d and interaction MDE all pass their preregistered criteria, but
     the measured 900 s wall is an extrapolation until the owner runs it.
+    **Resolved in Phase C:** the campaign ran in 470.07 s on 12 workers; the
+    stage timings are in `docs/results.md` and `artifacts/manifest.json`.
+13. **`play_length.csv` grid histogram is incomplete.** The full-game grid
+    records play lengths up to 200, but `_play_length_rows` bins them with
+    `cfg.max_plays = 16` (the reduced-game cap), so games longer than 16 plays
+    fall outside the histogram and only 3 games are counted. The per-cell
+    `play_length_*` columns in `surface.csv` are correct and are the values
+    quoted in the docs; f8's left panel is not evidence about the full-game
+    distribution. Fix: bin grid lengths with the full-game cap and regenerate
+    the summary and f8. No EV or hypothesis number depends on this histogram.
+14. **Report and figure captions need regeneration.** `reports/index.html`
+    still carries the driver's sentence "This is a Phase A artifact run" when
+    `mode = full`, and `f6_asymmetry.png` is titled "over-lying minus
+    under-lying" although every plotted number is the one-sided corner cost
+    `D = 2000 * C(0.1)` (the two-sided contrast is undefined). The numeric
+    content is correct; the prose labels are not. Fix the generator strings and
+    rerun `make report`. The README, ARTICLE and `docs/results.md` already use
+    the corrected wording.
+15. **Manifest `max_plays` is the reduced-game cap.** The field is 16 while the
+    full game's R11 cap is 200 (in the config digest as `full.max_plays`). A
+    reader can mistake it for the full-game cap. Fix: add an explicit
+    `full_max_plays` manifest field alongside `max_plays`.
+
 
