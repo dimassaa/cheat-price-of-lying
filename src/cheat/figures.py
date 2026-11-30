@@ -12,7 +12,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-OKABE = ["#000000", "#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7"]
+from .design import C_GRID, LAMBDAS
+
 BLUE = "#0072B2"
 ORANGE = "#E69F00"
 GREEN = "#009E73"
@@ -50,13 +51,16 @@ def _save(fig, path: Path):
     plt.close(fig)
 
 
-def _surface_matrix(rows: list[dict]) -> tuple[list[float], list[float], dict]:
-    lams = sorted({round(float(r["lambda_param"]), 3) for r in rows})
-    taus = sorted({round(float(r["tau"]), 3) for r in rows})
-    data = {}
-    for r in rows:
-        data[(round(float(r["lambda_param"]), 3), round(float(r["tau"]), 3), r["opponent"])] = r
-    return lams, taus, data
+def _surface_matrix(rows: list[dict]):
+    grid = {(round(float(r["lambda_param"]), 3), round(float(r["c"]), 3)): r
+            for r in rows if r["lambda_source"] == "grid"}
+    z = np.full((len(LAMBDAS), len(C_GRID)), np.nan)
+    for i, lam in enumerate(LAMBDAS):
+        for j, c in enumerate(C_GRID):
+            r = grid.get((round(lam, 3), round(c, 3)))
+            if r:
+                z[i, j] = float(r["ev_mb"])
+    return z, grid
 
 
 def make_figures(outdir: Path) -> None:
@@ -110,121 +114,119 @@ def make_figures(outdir: Path) -> None:
         by[(cls, rank)] = by.get((cls, rank), 0.0) + p
     ranks = [0, 1, 2]
     bluff = []
-    truth = []
     for k in ranks:
         b = by.get(("hold_bluff", k), 0.0)
         t = by.get(("hold_truth", k), 0.0)
         bluff.append(b / (b + t) if b + t > 0 else 0.0)
-        truth.append(t)
     axes[0].bar(ranks, bluff, color=ORANGE, width=0.6)
     axes[0].set_xticks(ranks, ["A", "2", "3"])
     axes[0].set_ylim(0, 1)
     axes[0].set_ylabel("P(bluff | holds rank)")
     axes[0].set_title("Lie choice by rank")
     call = []
-    labels = ["certain", "uncertain", "impossible"]
-    for cls in ("respond_certain_true", "respond_uncertain", "respond_impossible"):
-        num = den = 0.0
-        for r in reduced_strategy:
-            if r["infoset_class"] == cls and r["action"] in ("call", "pass"):
-                den += float(r["probability"]) * float(r["reach"])
-        # Normalise within the class by the number of actions.
-        call.append(num / den if den > 0 else 0.0)
-    # Simpler, honest call rate: reach-weighted mean call probability.
-    call = []
-    for cls in ("respond_impossible", "respond_uncertain", "respond_certain_true"):
+    for cls in ("respond_impossible", "respond_possible"):
         num = den = 0.0
         for r in reduced_strategy:
             if r["infoset_class"] == cls and r["action"] == "call":
                 num += float(r["probability"]) * float(r["reach"])
                 den += float(r["reach"])
         call.append(num / den if den > 0 else 0.0)
-    axes[1].bar(range(3), call, color=BLUE, width=0.6)
-    axes[1].set_xticks(range(3), ["miss", "uncertain", "certain"])
+    axes[1].bar(range(2), call, color=BLUE, width=0.6)
+    axes[1].set_xticks(range(2), ["impossible", "possible"])
     axes[1].set_ylim(0, 1)
     axes[1].set_ylabel("P(call)")
     axes[1].set_title("Challenge rule by class")
     fig.tight_layout()
     _save(fig, figdir / "f2_reduced_strategy.png")
 
-    # f3 cost curve ------------------------------------------------------
-    lams, taus, _ = _surface_matrix(surface)
-    fig, axes = plt.subplots(2, 3, figsize=(6.4, 3.8), sharey=True)
-    for ax, tau in zip(axes.ravel(), taus):
-        rows = [r for r in cost if r["opponent"] == "field" and abs(float(r["tau"]) - tau) < 1e-9]
-        rows = sorted(rows, key=lambda r: float(r["lambda_param"]))
-        if not rows:
-            ax.set_visible(False)
+    # f3 the response surface -------------------------------------------
+    z, grid = _surface_matrix(surface)
+    fig, ax = plt.subplots(figsize=(4.4, 3.2))
+    cmap = matplotlib.colors.LinearSegmentedColormap.from_list("okabe_blue", ["#FFFFFF", BLUE])
+    im = ax.pcolormesh(LAMBDAS, C_GRID, z.T, cmap=cmap, shading="auto")
+    # Hatch cells whose 95% CI covers zero.
+    cover = np.zeros_like(z.T, dtype=float)
+    for i, lam in enumerate(LAMBDAS):
+        for j, c in enumerate(C_GRID):
+            r = grid.get((round(lam, 3), round(c, 3)))
+            if r and float(r["ev_lo"]) <= 0.0 <= float(r["ev_hi"]):
+                cover[j, i] = 1.0
+    if cover.any():
+        ax.contourf(LAMBDAS, C_GRID, cover, levels=[0.5, 1.5],
+                    colors="none", hatches=["///"])
+    h4 = hyp.get("H4", {})
+    if h4.get("lambda_abs") is not None:
+        ax.scatter([h4["lambda_abs"]], [h4["c_g"]], marker="x", color=VERM, s=40,
+                   label="CFR projection (reference)")
+        ax.legend(loc="upper right")
+    ax.set_xlabel("conditional lie rate lambda_param")
+    ax.set_ylabel("challenger call probability c")
+    ax.set_title("Liar EV over the 11 x 11 surface (mb/game); hatched = CI covers 0")
+    fig.colorbar(im, ax=ax, label="EV (mb/game)")
+    _save(fig, figdir / "f3_surface.png")
+
+    # f4 interaction profile P_lambda(c) --------------------------------
+    fig, ax = plt.subplots(figsize=(4.6, 2.8))
+    p_lambda = hyp.get("H1", {}).get("p_lambda", {})
+    for lam in LAMBDAS:
+        xs, ys, lo, hi = [], [], [], []
+        for c in C_GRID:
+            row = next((r for r in p_lambda.get(f"{c:.1f}", [])
+                        if abs(float(r["lambda_param"]) - lam) < 1e-9), None)
+            if row:
+                xs.append(c)
+                ys.append(float(row["premium_mb"]))
+                lo.append(float(row["lo"]))
+                hi.append(float(row["hi"]))
+        if not xs:
             continue
-        x = np.array([float(r["lambda_param"]) for r in rows])
-        y = np.array([float(r["cost_mb"]) for r in rows])
-        lo = np.array([float(r["cost_lo"]) for r in rows])
-        hi = np.array([float(r["cost_hi"]) for r in rows])
-        ax.fill_between(x, lo, hi, color=BLUE, alpha=0.18, lw=0)
-        ax.plot(x, y, color=BLUE, lw=1.2)
-        star = float(rows[0]["lambda_star_param"])
-        ax.axvline(star, color=GREEN, lw=1.0, ls="--")
-        ax.axvline(float(profile["lambda_abs_pooled"]), color=VERM, lw=0.9, ls=":")
-        ax.set_title(f"tau={tau:.2f}", fontsize=8)
-        ax.set_xlabel("conditional lie rate lambda_param")
-    axes[0, 0].set_ylabel("cost (mb/game)")
-    fig.suptitle("Field cost curve; green = training lambda*, dotted = lambda_abs", fontsize=9)
+        ax.plot(xs, ys, lw=1.0, label=f"lambda={lam:.1f}" if lam in (0.2, 0.5, 1.0) else None)
+        if lam in (1.0,):
+            ax.fill_between(xs, lo, hi, color=BLUE, alpha=0.15, lw=0)
+    for lam, c in ((1.0, 0.1), (1.0, 0.9), (0.0, 0.1), (0.0, 0.9)):
+        ax.scatter([c], [0.0], color=VERM, s=18, zorder=3)
+    ax.axhline(0, color="#999999", lw=0.8)
+    ax.set_xlabel("challenger call probability c")
+    ax.set_ylabel("EV(lambda,c) - EV(0,c) (mb/game)")
+    ax.set_title("Value of lying relative to honesty; ribbon = 95% CI at lambda=1")
+    ax.legend(loc="upper right")
+    _save(fig, figdir / "f4_interaction.png")
+
+    # f5 in-class best responses ----------------------------------------
+    fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.4))
+    liar = [r for r in br if r["role"] == "liar"]
+    chall = [r for r in br if r["role"] == "challenger"]
+    axes[0].bar([float(r["target_param"]) for r in liar],
+                [float(r["ev_mb"]) for r in liar], color=BLUE, width=0.08)
+    axes[0].set_xlabel("c")
+    axes[0].set_ylabel("best liar EV (mb/game)")
+    axes[0].set_title("Liar best response within class P")
+    axes[1].bar([float(r["target_param"]) for r in chall],
+                [float(r["ev_mb"]) for r in chall], color=ORANGE, width=0.08)
+    axes[1].set_xlabel("lambda_param")
+    axes[1].set_ylabel("worst-case EV (mb/game)")
+    axes[1].set_title("Challenger best response within class P")
+    fig.suptitle("In-class best responses; lower bounds, not full exploitability", fontsize=9)
     fig.tight_layout()
-    _save(fig, figdir / "f3_cost_curve.png")
-
-    # f4 asymmetry -------------------------------------------------------
-    per = hyp["H1"].get("per_tau", [])
-    fig, ax = plt.subplots(figsize=(4.6, 2.4))
-    ys = np.arange(len(per))
-    for i, row in enumerate(per):
-        if "c_over_mb" in row:
-            over, under = row["c_over_mb"], row["c_under_mb"]
-            ax.plot([under, over], [i, i], color="#999999", lw=1.5, zorder=1)
-            ax.scatter([over], [i], color=VERM, zorder=2, s=22, label="over-lying" if i == 0 else None)
-            ax.scatter([under], [i], color=BLUE, zorder=2, s=22, label="under-lying" if i == 0 else None)
-        else:
-            ax.scatter([row["D_mb"]], [i], color=ORANGE, zorder=2, s=22,
-                       label="one-sided" if i == 0 else None)
-    ax.set_yticks(ys, [f"{row['tau']:.2f}" for row in per])
-    ax.set_xlabel("normalised 0.2 rate-change cost (mb/game)")
-    ax.set_ylabel("suspicion tau")
-    ax.set_title("Over-lying vs under-lying")
-    ax.legend(loc="best")
-    _save(fig, figdir / "f4_asymmetry.png")
-
-    # f5 exploitability lower bounds ------------------------------------
-    fig, ax = plt.subplots(figsize=(4.0, 2.4))
-    targets = [r["target"] for r in br]
-    vals = np.array([float(r["ev_mb"]) for r in br])
-    lo = np.array([float(r["ev_lo"]) for r in br])
-    hi = np.array([float(r["ev_hi"]) for r in br])
-    ax.bar(targets, vals, color=BLUE, width=0.6)
-    ax.errorbar(targets, vals, yerr=[vals - lo, hi - vals], fmt="none", ecolor="#333333", lw=1)
-    ax.set_ylabel("EV within 69-policy class P (mb/game)")
-    ax.set_title("In-class best-response value (a lower bound)")
     _save(fig, figdir / "f5_exploitability.png")
 
-    # f6 counting --------------------------------------------------------
-    fig, ax = plt.subplots(figsize=(3.8, 2.3))
-    tau0 = 0.5
-    x, diff, err = [], [], []
-    for lam in lams:
-        r3 = next((r for r in surface if abs(float(r["lambda_param"]) - lam) < 1e-9
-                   and abs(float(r["tau"]) - tau0) < 1e-9 and r["opponent"] == "O3"), None)
-        r4 = next((r for r in surface if abs(float(r["lambda_param"]) - lam) < 1e-9
-                   and abs(float(r["tau"]) - tau0) < 1e-9 and r["opponent"] == "O4"), None)
-        if r3 and r4:
-            x.append(lam)
-            diff.append(float(r4["ev_mb"]) - float(r3["ev_mb"]))
-            e3 = (float(r3["ev_hi"]) - float(r3["ev_lo"])) / 2
-            e4 = (float(r4["ev_hi"]) - float(r4["ev_lo"])) / 2
-            err.append(float(np.hypot(e3, e4)))
-    ax.errorbar(x, diff, yerr=err, color=VERM, marker="o", lw=1.2, capsize=2)
+    # f6 asymmetry D(c) --------------------------------------------------
+    per_c = hyp.get("H3", {}).get("per_c", [])
+    fig, ax = plt.subplots(figsize=(4.6, 2.4))
+    xs = [float(r["c"]) for r in per_c]
+    ys = [float(r["D_mb"]) for r in per_c]
+    lo = [float(r["ci_lo"]) for r in per_c]
+    hi = [float(r["ci_hi"]) for r in per_c]
+    ax.fill_between(xs, lo, hi, color=BLUE, alpha=0.18, lw=0)
+    ax.plot(xs, ys, color=BLUE, marker="o", lw=1.1)
+    for r in per_c:
+        if r.get("one_sided"):
+            ax.scatter([float(r["c"])], [float(r["D_mb"])], color=VERM, zorder=3, s=20)
     ax.axhline(0, color="#999999", lw=0.8)
-    ax.set_xlabel("conditional lie rate lambda_param")
-    ax.set_ylabel("EV(O4) - EV(O3) (mb/game)")
-    ax.set_title("Counting changes the value of lying")
-    _save(fig, figdir / "f6_counting.png")
+    ax.set_xlabel("challenger call probability c")
+    ax.set_ylabel("D(c) (mb/game)")
+    ax.set_title("Over-lying minus under-lying cost; orange = one-sided corner")
+    _save(fig, figdir / "f6_asymmetry.png")
 
     # f7 validation ------------------------------------------------------
     fig, ax = plt.subplots(figsize=(3.0, 2.6))
@@ -240,43 +242,42 @@ def make_figures(outdir: Path) -> None:
     ax.set_title("Engine vs solver fixture")
     _save(fig, figdir / "f7_engine_validation.png")
 
-    # f8 play length -----------------------------------------------------
-    fig, ax = plt.subplots(figsize=(4.2, 2.4))
+    # f8 play length and cap mass ---------------------------------------
+    fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.4))
     for source, color, alpha in (("full_grid", BLUE, 0.45), ("cfr_avg", VERM, 1.0)):
         rows = [r for r in play if r["source"] == source]
         x = [(float(r["bin_lo"]) + float(r["bin_hi"])) / 2 for r in rows]
         y = [int(r["count"]) for r in rows]
         if source == "full_grid":
-            ax.bar(x, y, width=0.9, color=color, alpha=alpha, label="full-game grid")
+            axes[0].bar(x, y, width=0.9, color=color, alpha=alpha, label="full-game grid")
         else:
-            ax.plot(x, y, color=color, lw=1.4, label="CFR average profile")
+            axes[0].plot(x, y, color=color, lw=1.4, label="CFR average profile")
     pl = profile["play_length"]
-    ax.axvline(pl["mean"], color=GREEN, ls=":", lw=1.0)
-    ax.set_xlabel("plays per game")
-    ax.set_ylabel("games")
-    ax.set_title(f"Play length; CFR mean {pl['mean']:.1f}, cap mass {100*profile['cap_mass']:.1f}%")
-    ax.legend(loc="upper right")
+    axes[0].axvline(pl["mean"], color=GREEN, ls=":", lw=1.0)
+    axes[0].set_xlabel("plays per game")
+    axes[0].set_ylabel("games")
+    axes[0].set_title(f"Play length; CFR mean {pl['mean']:.1f}")
+    axes[0].legend(loc="upper right")
+    cap_by_c = []
+    for c in C_GRID:
+        rows = [r for r in surface if r["lambda_source"] == "grid"
+                and abs(float(r["c"]) - c) < 1e-9]
+        cap_by_c.append(np.mean([float(r["cap_mass"]) for r in rows]) if rows else 0.0)
+    axes[1].plot(C_GRID, cap_by_c, color=ORANGE, marker="o", lw=1.1)
+    axes[1].set_xlabel("challenger call probability c")
+    axes[1].set_ylabel("mean cap mass")
+    axes[1].set_title("Cap mass per c; rule-variant diagnostic, not a gate")
+    fig.tight_layout()
     _save(fig, figdir / "f8_play_length.png")
 
     # explorer fallback contour -----------------------------------------
     fig, ax = plt.subplots(figsize=(4.4, 3.0))
-    z = np.full((len(taus), len(lams)), np.nan)
-    for i, tau in enumerate(taus):
-        for j, lam in enumerate(lams):
-            vals = []
-            for opp in ("O1", "O2", "O3", "O4", "O5", "O6"):
-                r = next((r for r in surface if abs(float(r["lambda_param"]) - lam) < 1e-9
-                          and abs(float(r["tau"]) - tau) < 1e-9 and r["opponent"] == opp), None)
-                if r:
-                    vals.append(float(r["ev_mb"]))
-            if vals:
-                z[i, j] = np.mean(vals)
     cmap = matplotlib.colors.LinearSegmentedColormap.from_list("okabe_blue", ["#FFFFFF", BLUE])
-    im = ax.pcolormesh(lams, taus, z, cmap=cmap, shading="auto")
-    ax.axvline(float(profile["lambda_abs_pooled"]), color=VERM, ls=":", lw=1.0)
-    ax.axhline(float(profile["tau_abs"]), color=VERM, ls=":", lw=1.0)
+    im = ax.pcolormesh(LAMBDAS, C_GRID, z.T, cmap=cmap, shading="auto")
+    if h4.get("lambda_abs") is not None:
+        ax.scatter([h4["lambda_abs"]], [h4["c_g"]], marker="x", color=VERM, s=40)
     ax.set_xlabel("conditional lie rate lambda_param")
-    ax.set_ylabel("suspicion tau")
-    ax.set_title("Field EV surface (mb/game); dotted = projected profile")
+    ax.set_ylabel("challenger call probability c")
+    ax.set_title("Liar EV surface (mb/game); x = projected CFR profile")
     fig.colorbar(im, ax=ax, label="EV (mb/game)")
     _save(fig, repdir / "explorer_fallback.png")

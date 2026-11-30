@@ -1,39 +1,41 @@
 """Vectorised policy tournament for the ruled 52-card game.
 
 A block is a fixed set of dealt hands.  Every cell plays the same blocks twice,
-once with the focal policy in seat 0 and once with the roles swapped, so cell
+once with the liar in seat 0 and once with the roles swapped, so cell
 comparisons are paired at the deal level.  All randomness comes from
-``SeedSequence`` keys per (cell, block); worker count never changes a result.
+``SeedSequence`` keys per (cell, block); the worker count never changes a
+result.
+
+The measured family is the revision-6 asymmetric profile (SPEC 3.4): the liar
+lies at ``lambda_param`` and never challenges; the challenger is honest on its
+own plays and calls with probability ``c`` at every respond node.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 
+from .policies import K_PROBS
 from .rules import FULL, DeckSpec
-from .policies import OPPONENTS, TAU_0, challenge_posterior_array
 
 
 @dataclass(frozen=True)
 class CellSpec:
     cell_id: int
-    opponent: str
     lambda_param: float
-    tau: float
+    c: float
     lambda_source: str = "grid"
-    tau_0: float = TAU_0
     lambda_abs: float | None = None
-    tau_abs: float | None = None
-    opponent_lambda: float | None = None
+    c_abs: float | None = None
+    c_g: float | None = None
     penalty: bool = True
     max_plays: int | None = None
-    o6_prior: float = 1.0
-    o6_counting: bool = True
+    k_probs: tuple[float, ...] = K_PROBS
 
     @property
     def label(self) -> str:
-        return f"{self.opponent}@{self.lambda_param:.3f}/{self.tau:.2f}"
+        return f"lambda={self.lambda_param:.2f}/c={self.c:.2f}"
 
 
 @dataclass(frozen=True)
@@ -67,14 +69,13 @@ def make_deals(deck: DeckSpec, master_seed: int, n_blocks: int,
     return out
 
 
-def _k_table(max_k: int) -> np.ndarray:
-    probs = np.asarray([0.5, 0.3, 0.15, 0.05][:max_k], dtype=np.float64)
-    probs /= probs.sum()
-    cdf = np.cumsum(probs)
+def _k_table(max_k: int, probs: tuple[float, ...]) -> np.ndarray:
+    p = np.asarray(probs[:max_k], dtype=np.float64)
+    p /= p.sum()
     table = np.zeros((max_k + 1, max_k), dtype=np.float64)
     for kmax in range(1, max_k + 1):
-        p = probs[:kmax] / probs[:kmax].sum()
-        table[kmax, :kmax] = np.cumsum(p)
+        q = p[:kmax] / p[:kmax].sum()
+        table[kmax, :kmax] = np.cumsum(q)
     return table
 
 
@@ -88,7 +89,7 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
     D = h0.shape[0]
     G = 2 * D
     rows = np.arange(G)
-    focal_seat = (rows % 2).astype(np.int8)
+    focal_seat = (rows % 2).astype(np.int8)  # the focal player is the liar
 
     H = np.zeros((2, G, ranks), dtype=np.int16)
     H[0, 0::2] = h0
@@ -103,47 +104,23 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
     done = np.zeros(G, dtype=bool)
     draw = np.zeros(G, dtype=bool)
     u0 = np.zeros(G, dtype=np.int8)
-    lie_plays = np.zeros(G, dtype=bool)
+
     play_total = 0
-    play_total_focal = 0
-    lie_plays_focal = 0
+    lie_plays = 0
     cond_plays_focal = 0
     cond_lies_focal = 0
-    resp_total = 0
-    resp_total_focal = 0
+    resp_total_challenger = 0
     challenges = 0
-    challenges_focal = 0
     false_challenges = 0
-    false_challenges_focal = 0
     pile_at_call = 0.0
-    pile_at_call_focal = 0.0
 
     lam_focal = float(cell.lambda_param)
-    if cell.opponent_lambda is not None:
-        lam_opp = float(cell.opponent_lambda)
-    elif cell.opponent == "O5" and cell.lambda_abs is not None:
-        lam_opp = float(cell.lambda_abs)
-    else:
-        lam_opp = float(cell.lambda_param)
-    # tau is the suspicion level (the belief lambda_hat); tau_0 is the fixed
-    # decision threshold (SPEC 3.4).
-    belief_focal = float(cell.tau)
-    if cell.opponent in ("O3", "O4"):
-        belief_opp = lam_opp
-    elif cell.opponent == "O5":
-        belief_opp = float(cell.tau_abs) if cell.tau_abs is not None else 0.5
-    else:
-        belief_opp = 0.5  # O1/O2 are fixed; O6 overwrites this each step.
-    tau_0 = float(cell.tau_0)
-    adaptive_opp = cell.opponent == "O6"
-    counting_opp = cell.o6_counting if adaptive_opp else (cell.opponent in ("O4", "O5"))
-    beta_a = np.full(G, float(cell.o6_prior))
-    beta_b = np.full(G, float(cell.o6_prior))
+    call_c = float(cell.c)
+    ktable = _k_table(max_k, cell.k_probs)
 
     rng = np.random.default_rng(
         np.random.SeedSequence([master_seed, 5501, cell.cell_id, block_id])
     )
-    ktable = _k_table(max_k)
 
     for _step in range(max_plays + 1):
         active = ~done
@@ -164,7 +141,8 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
             break
 
         is_focal = turn == focal_seat
-        lam_actor = np.where(is_focal, lam_focal, lam_opp)
+        # The liar carries lambda_param; the challenger is honest on its plays.
+        lam_actor = np.where(is_focal, lam_focal, 0.0)
 
         Hc = H[turn, rows]
         a_r = Hc[rows, rank]
@@ -187,7 +165,6 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
         need_match = k - need_m
         played = np.zeros((G, ranks), dtype=np.int16)
         take_match = np.minimum(need_match, a_r)
-        played[rows, rank] = take_match
         remaining = need_m.copy()
         for j in range(ranks):
             take = np.where(rank == j, 0, np.minimum(remaining, Hc[:, j]))
@@ -200,41 +177,21 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
         nplays = np.where(active, nplays + 1, nplays)
         nonmatch = played.sum(axis=1) - played[rows, rank]
         lied = active & (nonmatch > 0)
-        lie_plays |= lied
         play_total += int(active.sum())
-        play_total_focal += int((active & is_focal).sum())
-        lie_plays_focal += int((lied & is_focal).sum())
+        lie_plays += int(lied.sum())
         cond_plays_focal += int((active & is_focal & (a_r > 0) & (hsize > a_r)).sum())
         cond_lies_focal += int((lied & is_focal & (a_r > 0) & (hsize > a_r)).sum())
 
         responder = 1 - turn
-        responder_is_focal = responder == focal_seat
-        Hr = H[responder, rows]
-        # u is the opponent's pre-play hand size (public hand sizes only).
-        u_size = hsize
-        # N = deck - |challenger hand| - |challenger own pile| (SPEC 3.4).
-        n_pool = deck.cards - Hr.sum(axis=1) - P[responder, rows].sum(axis=1)
-        m_r = suits - Hr[rows, rank] - P[responder, rows, rank]
-        counting_resp = np.where(responder_is_focal, True, counting_opp)
-        adaptive_resp = np.where(responder_is_focal, False, adaptive_opp)
-        belief_resp = np.where(responder_is_focal, belief_focal, belief_opp)
-        m_r = np.where(counting_resp, m_r, suits)
-        m_r = np.minimum(m_r, n_pool)
-        lam_hat = np.where(adaptive_resp, beta_a / (beta_a + beta_b), belief_resp)
-        p_false = challenge_posterior_array(k, m_r, u_size, n_pool, lam_hat)
-        if cell.opponent == "O1":
-            p_false = np.where(responder_is_focal, p_false, 0.0)
-        elif cell.opponent == "O2":
-            p_false = np.where(responder_is_focal, p_false, 1.0)
-        challenge = active & (p_false >= tau_0)
+        responder_is_challenger = responder != focal_seat
+        # Only the challenger calls; the liar passes at every respond node.
+        call_p = np.where(responder_is_challenger, call_c, 0.0)
+        challenge = active & (rng.random(G) < call_p)
 
         pile_total = (P[0] + P[1]).sum(axis=1)
-        resp_total += int(active.sum())
-        resp_total_focal += int((active & responder_is_focal).sum())
+        resp_total_challenger += int((active & responder_is_challenger).sum())
         challenges += int(challenge.sum())
-        challenges_focal += int((challenge & responder_is_focal).sum())
         pile_at_call += float(pile_total[challenge].sum())
-        pile_at_call_focal += float(pile_total[challenge & responder_is_focal].sum())
 
         truth = played[rows, rank] == k
         actor_empty = (hsize - k) == 0
@@ -316,13 +273,6 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
             turn[false] = responder[false]
 
         false_challenges += int((chal & ~truth).sum())
-        false_challenges_focal += int((chal & ~truth & responder_is_focal).sum())
-        # O6 learns only when it is the challenger that sees the cards.
-        if adaptive_opp:
-            o6_resp = chal & is_focal
-            if o6_resp.any():
-                beta_a[o6_resp & ~truth] += 1.0
-                beta_b[o6_resp & truth] += 1.0
 
     if not done.all():
         # The cap is a hard termination guarantee; mark any survivor as a draw.
@@ -341,18 +291,19 @@ def simulate_block(deck: DeckSpec, cell: CellSpec, h0: np.ndarray, h1: np.ndarra
         "ev": float(focal_payoff.mean()),
         "ev_seat0": float(u0[focal_seat == 0].mean()),
         "ev_seat1": float((-u0[focal_seat == 1]).mean()),
-        "lambda_realised": float(lie_plays_focal / max(1, play_total_focal)),
+        "lambda_realised": float(lie_plays / max(1, play_total)),
         "lambda_conditional": float(cond_lies_focal / max(1, cond_plays_focal)),
-        "challenge_rate": float(challenges_focal / max(1, resp_total_focal)),
-        "challenge_accuracy": float(false_challenges_focal / max(1, challenges_focal)),
-        "pile_size_at_call": float(pile_at_call_focal / max(1, challenges_focal)),
+        "c_realised": float(challenges / max(1, resp_total_challenger)),
+        "challenge_rate": float(challenges / max(1, resp_total_challenger)),
+        "challenge_accuracy": float(false_challenges / max(1, challenges)),
+        "pile_size_at_call": float(pile_at_call / max(1, challenges)),
         "play_lengths": lengths,
         "cap_mass": float(draw.mean()),
         "n_challenges": int(challenges),
-        "play_total_focal": int(play_total_focal),
-        "resp_total_focal": int(resp_total_focal),
-        "challenges_focal": int(challenges_focal),
-        "false_challenges_focal": int(false_challenges_focal),
+        "play_total": int(play_total),
+        "resp_total_challenger": int(resp_total_challenger),
+        "challenges_challenger": int(challenges),
+        "false_challenges": int(false_challenges),
         "focal_payoffs": focal_payoff if return_payoffs else None,
     }
 

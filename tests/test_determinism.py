@@ -24,9 +24,9 @@ def _digest(results):
 
 def _cells():
     return [
-        CellSpec(1, "O1", 0.2, 0.5),
-        CellSpec(2, "O4", 0.4, 0.5),
-        CellSpec(3, "O6", 0.6, 0.5),
+        CellSpec(1, 0.0, 0.0),
+        CellSpec(2, 0.4, 0.5),
+        CellSpec(3, 1.0, 0.9),
     ]
 
 
@@ -46,7 +46,7 @@ def test_same_seed_twice():
 
 def test_response_surface_reproducibility():
     deals = make_deals(FULL, 20261129, 2, 4)
-    cells = [CellSpec(11, "O3", 0.3, 0.5), CellSpec(12, "O1", 0.3, 0.5)]
+    cells = [CellSpec(11, 0.3, 0.5), CellSpec(12, 0.3, 0.7)]
     a = _run_cells(cells, FULL, deals, 20261129, workers=1)
     b = _run_cells(cells, FULL, deals, 20261129, workers=1)
     assert np.allclose(a[0]["block_ev"], b[0]["block_ev"])

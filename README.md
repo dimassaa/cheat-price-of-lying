@@ -1,40 +1,53 @@
 # cheat-price-of-lying
 
-**What does lying cost in the ruled 52-card game of Cheat, across lie rates and
-suspicion policies?**
+**What does lying cost in the ruled 52-card game of Cheat, as a function of the
+liar's lie rate and the challenger's call probability?**
 
 This repository measures the price of lying in a frozen two-player variant of
 Cheat: one 52-card deck, 26 cards each, an A-to-K rank cycle, one or more cards
 claimed per turn, an endogenous challenge, and the R7 penalty card. The primary
-object is a fully crossed simulation of 286 policy cells: an 11-point
-conditional lie rate (`lambda_param`), six suspicion levels (`tau`, the belief
-about the opponent's lie rate, threshold fixed at `tau_0 = 0.50`), and six
-opponent policies (O1-O6). Each cell is played on shared deals with both seats,
-and the result is a response surface with 95% confidence intervals.
+object is a fully crossed simulation of **121 policy cells**: an 11-point
+conditional lie rate (`lambda_param`) crossed with an 11-point **fixed call
+probability** (`c`) for the challenger, plus one off-grid H4 cell. Each cell is
+played on shared deals in both seat assignments, and the result is a response
+surface with 95% confidence intervals.
+
+The challenger is a **behavioural opponent**: at every respond node it calls
+with probability `c`, independent of the claim size, the pile, its hand and the
+history. It has no belief, no posterior and no learning. The liar lies at
+`lambda_param` and never challenges; the challenger never electively lies. No
+claim is made about a rational challenger, an optimal call probability, or an
+equilibrium of the challenge decision.
 
 The R7 penalty card and the R11 play cap are disclosed rule additions. They
 remove the zero-cost one-card probe loop; the cap is the termination guarantee.
+Cap mass and play length are reported per cell as properties of the rule
+variant, not as fit diagnostics or gate inputs.
 
 ## Results
 
-Phase A records a scaled smoke artifact chain under `artifacts/smoke/`. The
-revision-5 smoke fails the preregistered degeneracy gate (G1 cap mass, G2
-zero-EV O2, G4 challenge response); the evidence is in
-`artifacts/smoke/gate.json` and the campaign is not authorised. The full
-campaign is run by the owner with `make full` only after the gate passes; its
-numbers are not yet in this README.
+Phase A records a scaled smoke artifact chain under `artifacts/smoke/` and the
+authoritative 10,000-game/cell gate pilot under `artifacts/gate.json`. The gate
+passes: no all-draw cell, three distinct EV orderings across the interior c
+levels, and an endpoint lie premium whose range is 1847 mb with all 11
+confidence intervals excluding zero. The full campaign is run by the owner with
+`make full`; its numbers are not yet in this README.
 
-- Headline pooled over/under-lying asymmetry: `{{H1_STATISTIC}}` mb/game
-  (95% CI `{{H1_CI}}`).
-- Full-game response surfaces: `{{SURFACE_HEADLINE}}`.
-- Card counting changes the value of lying by `{{H5_STATISTIC}}` mb/game
-  (95% CI `{{H5_CI}}`).
-- Secondary CFR+ average profile: conditional lie rate `{{LAMBDA_ABS}}`,
-  reported in the form **exploitable by at least X mb/game**, where X is the measured lower bound and 1000 mb = 1 game.
+- The interaction is the lead number: smoke `I = 440 mb/game` (95% CI 200 to
+  679), where `I = [EV(1.0,0.1)-EV(0.0,0.1)] - [EV(1.0,0.9)-EV(0.0,0.9)]`.
+- The 121-cell surface is monotone decreasing in the lie rate at every interior
+  call probability in the smoke; the honest corner is the optimum. H2 is a null
+  and H3 is corner-degenerate in the smoke, and both are reported as results.
+- Games last a mean of 5.03 plays in the smoke (median 5, p90 9); pooled cap
+  mass is 21.2%, rising with the call probability.
+- Secondary CFR+ average profile: conditional lie rate 0.6528 and call
+  frequency 0.5547, reported in the form **exploitable by at least 2.49
+  mb/game**, a lower bound; 1000 mb = 1 game.
 
-The CFR+ arm is exploratory and secondary. Its number is a feasible-deviation
-gain in mb/game (1000 mb = 1 game) and a **lower bound** on true exploitability. No ε-Nash certificate, no
-equilibrium, no perfect-recall claim and no convergence guarantee is made.
+The CFR+ arm is exploratory and secondary. Its number is a 4.98 mb
+feasible-deviation gain in mb/game and a **lower bound** on true exploitability.
+No ε-Nash certificate, no equilibrium, no perfect-recall claim and no
+convergence guarantee is made.
 
 The 177,060-information-set game is an acknowledged abstraction of the ruled
 game: a 9-card deck, a 4/5 deal, and no conditioning on the public-reveal
@@ -47,6 +60,7 @@ game's exploitability, value or lie rate from above.
 make setup      # uv venv --python 3.12 + runtime/dev dependencies
 make test       # pytest
 make smoke      # scaled end-to-end run, artifacts/smoke/, < 3 min
+make gate       # authoritative 10,000-game/cell gate pilot
 make full       # the campaign, artifacts/, owner-run
 make verify     # recompute the headline from committed summaries
 make report     # regenerate figures and HTML from committed summaries
@@ -61,23 +75,26 @@ the HTML report and explorer work from `file://`.
 - `src/cheat/rules.py` — exact R1-R14 engine.
 - `src/cheat/reduced.py` — exact 177,060-information-set DAG.
 - `src/cheat/cfr.py`, `src/cheat/br.py` — CFR+ and the feasible-deviation bound.
-- `src/cheat/policies.py`, `tournament.py` — policy family and vectorised grid.
+- `src/cheat/policies.py`, `tournament.py` — the two-role policy family and the
+  vectorised 11 x 11 grid.
+- `src/cheat/design.py`, `gate.py`, `pilot.py` — frozen grids, the three-predicate
+  gate and the sigma_d / interaction-MDE pilot.
 - `src/cheat/stats.py`, `experiment.py`, `figures.py`, `report.py`.
 - `docs/` — preregistration, method, results, references.
 - `artifacts/smoke/` — Phase A smoke summaries, figures, manifest.
-- `reports/` — generated static report and interactive explorer (inside the
-  artifact directory for each run).
+- `artifacts/gate.json` — authoritative gate-pilot evidence.
+- `reports/` — generated static report and interactive explorer.
 
 ## Limitations
 
-The opponents are constructed, not human. The challenge rule is a belief about
-the opponent's lie rate, backed by a precomputed hypergeometric lookup table;
-it is a stated one-line posterior, not an exact belief over hand shapes, and
-its values are checked against brute-force enumeration in the test suite. The
-best-response table is restricted to a 69-policy class P and is a lower bound.
-The reduced game is a coarsening and its CFR number says nothing about the
-52-card game's value. The play cap and penalty card are rule deviations whose
-cost is measured by the robustness battery.
+The policies are constructed, not human. The challenger is behavioural and
+ignores the visible state when calling; the study says nothing about counting,
+adaptive, Bayesian or rational challengers. The best-response table is
+restricted to the 121-policy class P and is a lower bound. The reduced game is a
+coarsening and its CFR number says nothing about the 52-card game's value. The
+play cap and penalty card are rule deviations whose cost is measured by the
+robustness battery. The smoke surface is monotone in the lie rate, so the
+interior-optimum hypothesis is not supported in Phase A.
 
 ## License
 

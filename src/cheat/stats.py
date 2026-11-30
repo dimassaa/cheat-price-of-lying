@@ -71,6 +71,57 @@ def bootstrap_mean(values: np.ndarray, resamples: int = 10_000, seed: int = 0,
     return paired_bootstrap(a, zeros, resamples=resamples, seed=seed, level=level)
 
 
+def _bc_interval(observed: float, means: np.ndarray, level: float) -> tuple[float, float]:
+    """Bias-corrected percentile interval from bootstrap replicate means."""
+    below = float(np.mean(means < observed))
+    denom = len(means) + 1
+    below = min(max(below, 1.0 / denom), 1.0 - 1.0 / denom)
+    z0 = NormalDist().inv_cdf(below)
+    alpha = 1.0 - level
+    zl = NormalDist().inv_cdf(alpha / 2.0)
+    zh = NormalDist().inv_cdf(1.0 - alpha / 2.0)
+    lo_q = NormalDist().cdf(2.0 * z0 + zl)
+    hi_q = NormalDist().cdf(2.0 * z0 + zh)
+    return float(np.quantile(means, lo_q)), float(np.quantile(means, hi_q))
+
+
+def interaction_contrast(blocks: dict[tuple[float, float], np.ndarray],
+                         resamples: int = 10_000, seed: int = 0,
+                         level: float = 0.95) -> tuple[float, float, float]:
+    """H1 interaction ``[EV(1,0.1)-EV(0,0.1)] - [EV(1,0.9)-EV(0,0.9)]``.
+
+    ``blocks`` maps the four ``(lambda, c)`` cells to paired block vectors.
+    Every replicate re-reads all four cells on the same resampled blocks, so
+    the contrast stays paired within a deal block (SPEC 4.2, 5).
+    """
+    hi_lo = np.asarray(blocks[(1.0, 0.1)], dtype=np.float64)
+    zero_lo = np.asarray(blocks[(0.0, 0.1)], dtype=np.float64)
+    hi_hi = np.asarray(blocks[(1.0, 0.9)], dtype=np.float64)
+    zero_hi = np.asarray(blocks[(0.0, 0.9)], dtype=np.float64)
+    if not (hi_lo.shape == zero_lo.shape == hi_hi.shape == zero_hi.shape):
+        raise ValueError("the four interaction cells need equal-length block vectors")
+    if hi_lo.ndim != 1:
+        raise ValueError("interaction contrast needs one scalar per block")
+    diff = (hi_lo - zero_lo) - (hi_hi - zero_hi)
+    observed = float(diff.mean())
+    rng = np.random.default_rng(seed)
+    n = diff.size
+    idx = rng.integers(0, n, size=(resamples, n))
+    reps = ((hi_lo[idx] - zero_lo[idx]) - (hi_hi[idx] - zero_hi[idx])).mean(axis=1)
+    lo, hi = _bc_interval(observed, reps, level)
+    return observed, lo, hi
+
+
+def interaction_se(blocks: dict[tuple[float, float], np.ndarray]) -> float:
+    """Paired-block standard error of the H1 interaction at the pilot size."""
+    vecs = [np.asarray(blocks[k], dtype=np.float64) for k in
+            ((1.0, 0.1), (0.0, 0.1), (1.0, 0.9), (0.0, 0.9))]
+    diff = (vecs[0] - vecs[1]) - (vecs[2] - vecs[3])
+    if diff.size < 2:
+        return float("inf")
+    return float(diff.std(ddof=1) / np.sqrt(diff.size))
+
+
 def mcnemar_exact(b: int, c: int) -> float:
     """Exact one-sided binomial tail for McNemar's discordant pairs.
 

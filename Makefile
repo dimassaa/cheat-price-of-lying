@@ -1,4 +1,4 @@
-.PHONY: setup test smoke full verify report clean
+.PHONY: setup test smoke gate full verify report clean
 
 PY := .venv/bin/python
 export MPLBACKEND := Agg
@@ -18,6 +18,9 @@ smoke:
 
 full:
 	$(PY) scripts/reproduce.py --full --workers $${WORKERS:-12} --out artifacts
+
+gate:
+	$(PY) scripts/gate.py --workers 2 --out artifacts
 
 verify:
 	$(PY) scripts/verify.py

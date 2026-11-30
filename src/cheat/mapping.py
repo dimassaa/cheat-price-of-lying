@@ -101,7 +101,7 @@ def project_profile(game, sigma: np.ndarray) -> dict:
         "lambda_abs_seat1": lam1,
         "lambda_abs_pooled": pooled,
         "lambda_realised_abs": safe(realised_num, realised_den),
-        "tau_abs": safe(chal_num, chal_den),
+        "c_abs": safe(chal_num, chal_den),
         "forced_bluff_rate": safe(forced_num, forced_den),
         "play_reach": realised_den,
         "respond_reach": chal_den,
@@ -115,5 +115,5 @@ def projection_tuple(game, sigma: np.ndarray) -> tuple[float, float, float, floa
         p["lambda_abs_seat1"],
         p["lambda_abs_pooled"],
         p["lambda_realised_abs"],
-        p["tau_abs"],
+        p["c_abs"],
     )

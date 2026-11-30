@@ -19,6 +19,9 @@ BANNED = (
     "perfect recall",
     "convergence guarantee",
     "equilibrium",
+    "rational challenger",
+    "optimal call",
+    "equilibrium call",
 )
 NEGATIONS = ("not ", "no ", "never", "without", "cannot", "isn't", "doesn't")
 

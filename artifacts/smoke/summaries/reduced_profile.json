@@ -1,6 +1,7 @@
 {
   "avg_start": 50,
   "bound_scope": "177060_infoset_abstraction",
+  "c_abs": 0.5547213651262468,
   "cap_mass": 0.036,
   "decisive": {
     "0.001": {
@@ -60,7 +61,6 @@
   },
   "stopping_rule_met": null,
   "strategy": "avg",
-  "tau_abs": 0.5547213651262468,
   "value_seat0": 0.9616665365574387,
   "value_seat1": -0.9616665365574387
 }

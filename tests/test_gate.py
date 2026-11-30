@@ -1,103 +1,111 @@
-"""The preregistered degeneracy gate (SPEC 4.5)."""
+"""The preregistered three-predicate degeneracy gate (SPEC 4.5)."""
 from __future__ import annotations
 
-import pytest
-
-from cheat.design import TAUS
-from cheat.gate import degeneracy_gate
-
-OPPS = ("O1", "O2", "O3", "O4", "O5", "O6")
-LAMBDAS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
-CHALLENGE = {0.20: 0.10, 0.35: 0.30, 0.50: 0.50, 0.65: 0.68, 0.80: 0.85, 0.95: 0.90}
+from cheat.design import C_GRID, LAMBDAS
+from cheat.gate import degeneracy_gate, endpoint_premium, ordering_signatures
 
 
-def _row(opp, lam, tau):
-    return {
-        "lambda_param": lam,
-        "tau": tau,
-        "opponent": opp,
-        "n_games": 100,
-        "ev_mb": 10.0 + 20.0 * lam,
-        "ev_lo": 5.0 + 20.0 * lam,
-        "ev_hi": 15.0 + 20.0 * lam,
-        "cap_mass": 0.01,
-        "challenge_rate": CHALLENGE[tau],
-        "lambda_source": "grid",
-    }
-
-
-def _surface():
+def _surface(fn, cap_mass=0.01, ci=10.0):
     rows = []
     for lam in LAMBDAS:
-        for tau in TAUS:
-            for opp in ("O3", "O4", "O5", "O6"):
-                rows.append(_row(opp, lam, tau))
-        for opp in ("O1", "O2"):
-            rows.append(_row(opp, lam, 0.50))
+        for c in C_GRID:
+            ev = fn(lam, c)
+            rows.append({
+                "lambda_param": lam, "c": c, "n_games": 200,
+                "ev_mb": ev, "ev_lo": ev - ci, "ev_hi": ev + ci,
+                "cap_mass": cap_mass, "c_realised": c,
+                "lambda_source": "grid",
+            })
     return rows
 
 
-def _pilot():
-    return {
-        "mode": "smoke",
-        "field_star": {tau: 0.50 for tau in TAUS},
-        "posterior": {
-            "distinct": 7,
-            "min": 0.10,
-            "max": 1.0,
-            "monotone": True,
-            "values": [[0.10, 0.30, 0.60, 0.90, 1.0]],
-        },
-    }
+def _interaction_surface(ci=10.0):
+    # The c-dependent slope flips: three distinct orderings and a sign flip.
+    # The additive lambda tilt keeps the c = 0.5 column away from all-zero.
+    return _surface(lambda lam, c: 300.0 * (lam - 0.5) * (1.0 - 2.0 * c) + 10.0 * lam,
+                    ci=ci)
 
 
-def _failures(surface, pilot):
-    return "\n".join(degeneracy_gate(surface, pilot))
+def _pilot(mode="smoke"):
+    return {"mode": mode}
 
 
 def test_degeneracy_gate_accepts_a_nondegenerate_surface():
-    assert degeneracy_gate(_surface(), _pilot()) == []
+    assert degeneracy_gate(_interaction_surface(), _pilot()) == []
 
 
-def test_degeneracy_gate_rejects_high_cap_mass():
-    surface = _surface()
+def test_ordering_signatures_count_distinct_levels():
+    sigs = ordering_signatures(_interaction_surface(), 5.0)
+    assert len(set(sigs.values())) >= 3
+
+
+def test_degeneracy_gate_rejects_all_draw_cell():
+    surface = _interaction_surface()
+    # The cell at lambda=0.5, c=0.5 is 100% draws and is named.
     for row in surface:
-        row["cap_mass"] = 0.984
-    text = _failures(surface, _pilot())
+        if abs(row["lambda_param"] - 0.5) < 1e-9 and abs(row["c"] - 0.5) < 1e-9:
+            row["cap_mass"] = 1.0
+    text = "\n".join(degeneracy_gate(surface, _pilot()))
     assert "G1" in text
-    assert "cap" in text.lower()
+    assert "c=0.5" in text
 
 
-def test_degeneracy_gate_rejects_zero_ev_opponent():
-    surface = _surface()
-    for row in surface:
-        if row["opponent"] == "O2":
-            row.update(ev_mb=0.0, ev_lo=0.0, ev_hi=0.0)
-    text = _failures(surface, _pilot())
+def test_degeneracy_gate_rejects_identical_orderings():
+    surface = _surface(lambda lam, c: 10.0 * lam)  # c-independent
+    text = "\n".join(degeneracy_gate(surface, _pilot()))
     assert "G2" in text
-    assert "O2" in text
+    assert "signature" in text.lower()
 
 
-def test_degeneracy_gate_rejects_corner_argmax():
-    pilot = _pilot()
-    pilot["field_star"] = {tau: 0.0 for tau in TAUS}
-    text = _failures(_surface(), pilot)
+def test_degeneracy_gate_rejects_c_flat_premium():
+    # The endpoint premium is exactly 10 mb at every c: no sign flip, range 0.
+    surface = _surface(lambda lam, c: 10.0 * lam + 100.0 * (lam - 0.5) ** 2 * (c - 0.5))
+    prem = endpoint_premium(surface)
+    assert max(prem.values()) - min(prem.values()) < 1e-9
+    text = "\n".join(degeneracy_gate(surface, _pilot()))
     assert "G3" in text
-    assert "G6" in text
+    assert "premium" in text.lower()
 
 
-def test_degeneracy_gate_rejects_flat_challenge_response():
-    surface = _surface()
+def test_cap_mass_is_not_a_gate_input():
+    surface = _interaction_surface()
     for row in surface:
-        row["challenge_rate"] = 0.50
-    text = _failures(surface, _pilot())
-    assert "G4" in text
-    assert "span" in text.lower()
+        row["cap_mass"] = 0.98
+    # High cap mass is a rule-variant diagnostic, not a predicate.
+    assert degeneracy_gate(surface, _pilot()) == []
 
 
-def test_degeneracy_gate_rejects_degenerate_posterior():
-    pilot = _pilot()
-    pilot["posterior"] = {"distinct": 1, "min": 1.0, "max": 1.0,
-                          "monotone": True, "values": [[1.0] * 5]}
-    text = _failures(_surface(), pilot)
-    assert "G5" in text
+def test_authoritative_gate_needs_endpoint_ci():
+    surface = _interaction_surface()
+    text = "\n".join(degeneracy_gate(surface, {"mode": "full"}))
+    assert "G3" in text
+    assert "endpoint_premium_ci" in text
+
+
+def test_authoritative_gate_accepts_with_premium_ci():
+    surface = _interaction_surface(ci=2.0)
+    prem = endpoint_premium(surface)
+    cis = {f"{c:.1f}": [v - 5.0, v + 5.0] for c, v in prem.items()}
+    gate = degeneracy_gate(surface, {"mode": "full", "endpoint_premium_ci": cis})
+    assert gate == []
+
+
+def test_degeneracy_gate():
+    # The three synthetic failures the spec names, each with the offending
+    # cell named, plus one accepted surface.
+    assert degeneracy_gate(_interaction_surface(), _pilot()) == []
+
+    all_draw = _interaction_surface()
+    for row in all_draw:
+        if abs(row["lambda_param"] - 0.5) < 1e-9 and abs(row["c"] - 0.5) < 1e-9:
+            row["cap_mass"] = 1.0
+    text = "\n".join(degeneracy_gate(all_draw, _pilot()))
+    assert "G1" in text and "c=0.5" in text
+
+    same_order = _surface(lambda lam, c: 10.0 * lam)
+    text = "\n".join(degeneracy_gate(same_order, _pilot()))
+    assert "G2" in text
+
+    flat = _surface(lambda lam, c: 10.0 * lam + 100.0 * (lam - 0.5) ** 2 * (c - 0.5))
+    text = "\n".join(degeneracy_gate(flat, _pilot()))
+    assert "G3" in text

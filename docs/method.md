@@ -1,6 +1,6 @@
 # Method — rules, model, and every modeling choice
 
-This file records the implementation choices behind SPEC revision 4. Each
+This file records the implementation choices behind SPEC revision 6. Each
 choice that the spec fixes is stated with the cost if it is wrong.
 
 ## 1. Rule engine (R1-R14)
@@ -70,78 +70,75 @@ valid and conservative.
 
 ## 4. Full-game policy family
 
+The measured family is the revision-6 **asymmetric two-role profile** of
+SPEC 3.4. Each role carries one parameter:
+
+- The **liar** is the focal player. On its own plays it lies with probability
+  `lambda_param`; at its respond nodes it always passes.
+- The **challenger** is the opponent. On its own plays it is honest (it never
+  electively lies); at its respond nodes it calls with probability `c`.
+
+Both roles carry the forced bluff when they hold no card of the claimed rank,
+because R5 gives no other legal action. `make_policy(role, lambda_param, c,
+seed)` enforces exactly one parameter per role. The tournament applies the same
+roles directly in vectorised form; `Policy.act` is the reference path used by
+the tests and the engine-validation fixture.
+
 The lie rule is `one_nonmatching_min`: if the hand has at least one card of the
 claimed rank, a lie plays `k` cards with exactly one non-matching card when
 available, filling the rest with matching cards; if `a_r < k-1`, the number of
 non-matching cards is `max(1, k-a_r)`. Matching cards are taken from rank `r`;
 non-matching cards are shed lowest rank first. A truthful branch plays `k`
-matching cards. `k` is drawn from {1,2,3,4} with probabilities
-{.5,.3,.15,.05}, truncated to the hand and, on the truthful branch, to `a_r`.
-This is in the config digest as `lie_composition = "one_nonmatching_min"`.
+matching cards. `k` is drawn from {1,2,3,4} with probabilities {.5,.3,.15,.05},
+truncated to the hand and, on the truthful branch, to `a_r`. This is in the
+config digest as `lie_composition = "one_nonmatching_min"`.
 
-The challenge rule is the belief posterior of SPEC 3.4:
+**The frontier was considered and rejected.** Neither role uses a belief, a
+posterior, a suspicion level or a decision threshold. The revision-5
+posterior-threshold rule is documented in SPEC 3.4 only as a rejected
+alternative: at the opening the unknown pool equals the opponent's hand, the
+posterior collapses to `lambda_hat`, and any threshold at or below 0.50 calls
+every possible claim. Phase A2 measured challenge rate 1.0 at four of six
+suspicion levels and cap mass 0.942. No test asserts the posterior and no
+manifest field carries it. Cost of the behavioural restriction: the study says
+nothing about counting, adaptive, Bayesian or rational challengers, and no
+equilibrium of the challenge decision is computed.
 
-```
-p_ge(k) = sum_{j=k}^{min(m_r,u)} C(m_r,j) C(N-m_r,u-j) / C(N,u)
-p_0     = C(N-m_r,u) / C(N,u)
-P(false | k) = [lambda_hat (1-p_0) + p_0]
-               / [(1-lambda_hat) p_ge(k) + lambda_hat (1-p_0) + p_0]
-```
-
-with `u` the opponent's pre-play hand size (after-play hand size `h` plus the
-claimed `k`), `N = deck - |challenger hand| - |challenger own pile|`, and
-`m_r` the claimed-rank copies not known to the challenger. Publicly revealed
-opponent cards are not subtracted: they remain candidates for the claim. The
-value is precomputed into an `(N, m_r, u, k)` table; a decision is one index and
-a few arithmetic operations. The policy challenges iff `P(false | k) >= tau_0`,
-with `tau_0 = 0.50` fixed. `tau` is the suspicion level `lambda_hat`, not a
-threshold.
-
-Two boundaries are exact: `p_ge = 0` gives `P(false) = 1`, and
-`lambda_hat = 1` gives `P(false) = 1`. The posterior is strictly increasing in
-`lambda_hat` for `p_ge > 0`; `posterior_diagnostics()` and
-`test_challenge_posterior_is_nondegenerate` assert the range and monotonicity.
-O3 and O4 fix `lambda_hat` to the cell's lambda and differ only in counting; O6
-uses a Beta posterior updated when it challenges and sees the cards; O1 never
-calls and O2 always calls. O5 uses the projected `lambda_abs`/`tau_abs` and is
-excluded from H4 as a mirror.
-
-**Challenge accounting defects fixed in revision 5.** Phase A used the actor's
-challenge parameters instead of the responder's (masked because every fixed
-opponent had threshold 0.5), and computed `u` as the challenger's hand size
-plus `k` rather than the opponent's pre-play hand size. Both are fixed here;
-`test_cell_is_seat_symmetric` and `test_lie_rate_matches_target_within_2pct`
-cover the responder path. The degeneracy gate of SPEC 4.5 is the guard that a
-remaining surface defect cannot reach the campaign.
+The realised challenger call frequency is reported per cell as `c_realised`
+(and `challenge_rate`); `test_call_rate_matches_target_within_2pct` asserts it
+tracks `c` at 0.1, 0.5 and 0.9 within 2 pp and is exactly 0 and 1 at the
+boundary cells. This is the direct behavioural check that replaces the
+posterior-monotonicity proof of revision 5.
 
 ## 5. Projection
 
 `src/cheat/mapping.py` computes the reach-weighted conditional lie rate per
 seat and pooled, the realised lie rate, the challenge frequency and the forced
-bluff check. `tau_abs` is the projected challenge frequency. The spec's
-8-step bisection that maps a full-game challenge frequency to a threshold is
-**not** implemented in Phase A; `tau_g` is the grid tau nearest the frequency.
-Cost if wrong: the H4 marker and `|tau_g - tau_abs|` are approximate; the H4
-gap itself is still measured at the grid tau. This is deferred in
-`IMPROVEMENTS.md`.
+bluff check. `c_abs` is the projected call frequency. The H4 cell evaluates the
+run-time pooled `lambda_abs` at `c_g`, the grid c nearest `c_abs`, and reports
+`|c_g - c_abs|`. There is no bisection and no inverse mapping: the projected
+call frequency is already on the same scale as `c`. Cost if wrong: the H4
+reference point is a moment projection, not a strategy isomorphism; it is
+labelled a reference in every figure and table.
 
 ## 6. Design and statistics
 
-The full grid is 286 cells plus five H4 cells. Each block is a fixed set of
-dealt hands; every cell plays both seat assignments on the same blocks. Blocks
-0-49 train and 50-99 evaluate. `lambda*` is the training argmax; no post-hoc
+The full grid is 121 cells plus one H4 cell. Each block is a fixed set of dealt
+hands; every cell plays both seat assignments on the same blocks. Blocks 0-49
+train and 50-99 evaluate. `lambda*(c)` is the training argmax; no post-hoc
 argmax is used for the headline.
 
 - Means: block means, then the equal-weight mean of the blocks used.
 - CIs: paired block bootstrap, 10,000 resamples, bias-corrected percentile;
   Wilson intervals for challenge rates.
-- H1: delta = floor_to_0.1(min(0.2, lambda*, 1-lambda*)); a corner is
-  one-sided and no pooled confirmatory D is declared. `h1_delta` rejects a
-  non-grid value such as 0.072.
-- H2: paired 97.5% intervals within tau.
-- H3: exact Spearman permutation over 720 orderings, exploratory.
+- H1: the four-cell interaction `I`, with all four cells re-read in every
+  bootstrap replicate.
+- H2: adjacent-difference sign counts with a +/-5 mb deadband; 97.5% intervals
+  within a c.
+- H3: `delta = floor_to_0.1(min(0.2, lambda*, 1-lambda*))`; a corner is
+  one-sided and dropped from the pooled mean. `h3_delta` rejects a non-grid
+  value such as 0.072.
 - H4: descriptive; dropped if the point gap exceeds 20 mb.
-- H5: paired bootstrap; a null is reported as a result.
 
 **McNemar.** The spec's fixture fixes the helper at 1/32 for b=0, c=5, which
 is the one-sided exact tail. The helper returns that tail; the analysis doubles
@@ -151,15 +148,17 @@ two-sided McNemar, not a silent change.
 ## 7. Smoke and full modes
 
 - Full: 100 blocks x 100 deals x 2 seats = 20,000 games per cell, 16-play
-  reduced cap, 2,500 CFR+ iterations with a 330 s timeout, all eight figures.
-- Smoke: 5 blocks x 10 deals x 2 seats = 100 games per cell, 12-play reduced
+  reduced cap, 2,500 CFR+ iterations with a 330 s timeout, 121 cells plus the
+  H4 cell, the 10,000-game/cell gate pilot, all eight figures.
+- Smoke: 10 blocks x 10 deals x 2 seats = 200 games per cell, 12-play reduced
   cap, 250 iterations, two checkpoints (125 and 250), all eight figures and the
-  full report path. The spec's 300-game smoke is not used because the
-  full-game cells stall near the 200-play cap and the run would exceed three
-  minutes on one core. This is a Phase A deviation recorded in the report; the
-  smoke uses the same code path, seeds and estimators, only smaller n and cap.
+  full report path. The spec's smoke n is 100 games/cell; Phase A uses 200 so
+  the advisory three-predicate gate is not pure noise. The same code path,
+  seeds and estimators are used; only n, the cap and the iteration count differ.
+  This is recorded in `IMPROVEMENTS.md`.
 
-The smoke prints no special claim; the report states its mode and n.
+The smoke prints no special claim; the report states its mode and n. The gate
+pilot writes `artifacts/gate.json`; the smoke writes `artifacts/smoke/gate.json`.
 
 ## 8. Determinism
 

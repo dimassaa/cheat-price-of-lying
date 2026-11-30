@@ -9,6 +9,8 @@ import pytest
 
 from cheat.stats import (
     holm,
+    interaction_contrast,
+    interaction_se,
     mcnemar_exact,
     paired_bootstrap,
     spearman_permutation,
@@ -78,3 +80,35 @@ def test_spearman_negative_direction():
     rho, p = spearman_permutation(x, y)
     assert rho == pytest.approx(-1.0)
     assert p == pytest.approx(2.0 / 720.0)
+
+
+def test_interaction_contrast_matches_direct_formula():
+    rng = np.random.default_rng(7)
+    n = 60
+    a = rng.normal(0.2, 0.1, n)   # EV(1, 0.1)
+    b = rng.normal(0.0, 0.1, n)   # EV(0, 0.1)
+    c = rng.normal(0.1, 0.1, n)   # EV(1, 0.9)
+    d = rng.normal(0.0, 0.1, n)   # EV(0, 0.9)
+    blocks = {(1.0, 0.1): a, (0.0, 0.1): b, (1.0, 0.9): c, (0.0, 0.9): d}
+    stat, lo, hi = interaction_contrast(blocks, resamples=2000, seed=3)
+    direct = ((a.mean() - b.mean()) - (c.mean() - d.mean()))
+    assert stat == pytest.approx(direct, abs=1e-12)
+    assert lo <= stat <= hi
+
+
+def test_interaction_se_is_block_scaled():
+    rng = np.random.default_rng(8)
+    n = 40
+    base = rng.normal(0.0, 0.1, n)
+    blocks = {(1.0, 0.1): base, (0.0, 0.1): np.zeros(n),
+              (1.0, 0.9): base, (0.0, 0.9): np.zeros(n)}
+    se = interaction_se(blocks)
+    diff = (base - 0.0) - (base - 0.0)
+    assert diff.std(ddof=1) == pytest.approx(0.0)
+    assert se == pytest.approx(0.0)
+    # A single-cell perturbation scales by 1/sqrt(n).
+    blocks2 = dict(blocks)
+    perturbed = base + 0.2
+    blocks2[(1.0, 0.1)] = perturbed
+    expected = ((perturbed - 0.0) - (base - 0.0)).std(ddof=1) / np.sqrt(n)
+    assert interaction_se(blocks2) == pytest.approx(expected)
