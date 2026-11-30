@@ -80,7 +80,6 @@ def make_figures(outdir: Path) -> None:
     surface = _read_csv(sumdir / "surface.csv")
     cost = _read_csv(sumdir / "cost_curve.csv")
     br = _read_csv(sumdir / "br.csv")
-    play = _read_csv(sumdir / "play_length.csv")
     validation = _read_csv(sumdir / "validation.csv")
     reduced_strategy = _read_csv(sumdir / "reduced_strategy.csv")
 
@@ -210,7 +209,12 @@ def make_figures(outdir: Path) -> None:
     fig.tight_layout()
     _save(fig, figdir / "f5_exploitability.png")
 
-    # f6 asymmetry D(c) --------------------------------------------------
+    # f6 one-sided cost at the honest corner -----------------------------
+    # Every c in the committed run has lambda* = 0, so the two-sided
+    # over/under contrast is undefined.  The plotted D is therefore the
+    # corner convention D = 2000 * [EV(0,c) - EV(0.1,c)], a one-sided cost
+    # rescaled to the 0.2 reference change; the caption must not call it an
+    # asymmetry measurement.
     per_c = hyp.get("H3", {}).get("per_c", [])
     fig, ax = plt.subplots(figsize=(4.6, 2.4))
     xs = [float(r["c"]) for r in per_c]
@@ -219,13 +223,19 @@ def make_figures(outdir: Path) -> None:
     hi = [float(r["ci_hi"]) for r in per_c]
     ax.fill_between(xs, lo, hi, color=BLUE, alpha=0.18, lw=0)
     ax.plot(xs, ys, color=BLUE, marker="o", lw=1.1)
-    for r in per_c:
-        if r.get("one_sided"):
-            ax.scatter([float(r["c"])], [float(r["D_mb"])], color=VERM, zorder=3, s=20)
-    ax.axhline(0, color="#999999", lw=0.8)
+    one_sided = [r for r in per_c if r.get("one_sided")]
+    ax.scatter([float(r["c"]) for r in one_sided],
+               [float(r["D_mb"]) for r in one_sided],
+               color=VERM, zorder=3, s=18)
+    if per_c and len(one_sided) == len(per_c):
+        title = "One-sided over-lying cost from the honest corner; band = 95% CI"
+        ylabel = "D(c) = 2000 [EV(0,c) - EV(0.1,c)] (mb/game)"
+    else:
+        title = "D(c); vermilion = one-sided corner"
+        ylabel = "D(c) (mb/game)"
     ax.set_xlabel("challenger call probability c")
-    ax.set_ylabel("D(c) (mb/game)")
-    ax.set_title("Over-lying minus under-lying cost; orange = one-sided corner")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
     _save(fig, figdir / "f6_asymmetry.png")
 
     # f7 validation ------------------------------------------------------
@@ -243,30 +253,30 @@ def make_figures(outdir: Path) -> None:
     _save(fig, figdir / "f7_engine_validation.png")
 
     # f8 play length and cap mass ---------------------------------------
-    fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.4))
-    for source, color, alpha in (("full_grid", BLUE, 0.45), ("cfr_avg", VERM, 1.0)):
-        rows = [r for r in play if r["source"] == source]
-        x = [(float(r["bin_lo"]) + float(r["bin_hi"])) / 2 for r in rows]
-        y = [int(r["count"]) for r in rows]
-        if source == "full_grid":
-            axes[0].bar(x, y, width=0.9, color=color, alpha=alpha, label="full-game grid")
-        else:
-            axes[0].plot(x, y, color=color, lw=1.4, label="CFR average profile")
-    pl = profile["play_length"]
-    axes[0].axvline(pl["mean"], color=GREEN, ls=":", lw=1.0)
-    axes[0].set_xlabel("plays per game")
-    axes[0].set_ylabel("games")
-    axes[0].set_title(f"Play length; CFR mean {pl['mean']:.1f}")
-    axes[0].legend(loc="upper right")
+    # The committed play_length.csv grid histogram is binned with the
+    # reduced-game 16-play cap and holds only 3 of 2.42M games, so it cannot
+    # be plotted as a full-game distribution.  surface.csv carries the
+    # authoritative per-cell full-game statistics; plot those means instead.
+    grid_rows = [r for r in surface if r["lambda_source"] == "grid"]
+    play_mean_by_c = []
     cap_by_c = []
     for c in C_GRID:
-        rows = [r for r in surface if r["lambda_source"] == "grid"
-                and abs(float(r["c"]) - c) < 1e-9]
+        rows = [r for r in grid_rows if abs(float(r["c"]) - c) < 1e-9]
+        play_mean_by_c.append(
+            np.mean([float(r["play_length_mean"]) for r in rows]) if rows else 0.0)
         cap_by_c.append(np.mean([float(r["cap_mass"]) for r in rows]) if rows else 0.0)
+    fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.4))
+    axes[0].scatter([float(r["c"]) for r in grid_rows],
+                    [float(r["play_length_mean"]) for r in grid_rows],
+                    color=BLUE, s=8, alpha=0.45, linewidths=0)
+    axes[0].plot(C_GRID, play_mean_by_c, color=BLUE, marker="o", lw=1.1)
+    axes[0].set_xlabel("challenger call probability c")
+    axes[0].set_ylabel("mean plays per game in a cell")
+    axes[0].set_title("Play length per cell")
     axes[1].plot(C_GRID, cap_by_c, color=ORANGE, marker="o", lw=1.1)
     axes[1].set_xlabel("challenger call probability c")
     axes[1].set_ylabel("mean cap mass")
-    axes[1].set_title("Cap mass per c; rule-variant diagnostic, not a gate")
+    axes[1].set_title("Cap mass per c")
     fig.tight_layout()
     _save(fig, figdir / "f8_play_length.png")
 

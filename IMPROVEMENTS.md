@@ -53,17 +53,21 @@ Tracked, never gitignored. Each item is a real deferral, not a silent drop.
     `cfg.max_plays = 16` (the reduced-game cap), so games longer than 16 plays
     fall outside the histogram and only 3 games are counted. The per-cell
     `play_length_*` columns in `surface.csv` are correct and are the values
-    quoted in the docs; f8's left panel is not evidence about the full-game
-    distribution. Fix: bin grid lengths with the full-game cap and regenerate
-    the summary and f8. No EV or hypothesis number depends on this histogram.
+    quoted in the docs. **Resolved for the figure in the docs pass:** f8 now
+    plots the per-cell means from `surface.csv`, so no figure uses the
+    committed histogram. The binning bug in `_play_length_rows` is still
+    present and must be fixed (bin grid lengths with the full-game cap) before
+    the next full run regenerates the CSV. No EV or hypothesis number depends
+    on this histogram.
 14. **Report and figure captions need regeneration.** `reports/index.html`
     still carries the driver's sentence "This is a Phase A artifact run" when
     `mode = full`, and `f6_asymmetry.png` is titled "over-lying minus
     under-lying" although every plotted number is the one-sided corner cost
-    `D = 2000 * C(0.1)` (the two-sided contrast is undefined). The numeric
-    content is correct; the prose labels are not. Fix the generator strings and
-    rerun `make report`. The README, ARTICLE and `docs/results.md` already use
-    the corrected wording.
+    `D = 2000 * C(0.1)` (the two-sided contrast is undefined). **Resolved in
+    the docs pass:** the driver string now names the actual `mode`, f6 is
+    titled and captioned as the one-sided cost it plots, and f8 is captioned
+    with n, units and the absence of intervals. `make report` was rerun; the
+    numeric content is unchanged.
 15. **Manifest `max_plays` is the reduced-game cap.** The field is 16 while the
     full game's R11 cap is 200 (in the config digest as `full.max_plays`). A
     reader can mistake it for the full-game cap. Fix: add an explicit

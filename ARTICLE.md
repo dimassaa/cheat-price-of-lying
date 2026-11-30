@@ -2,19 +2,20 @@
 
 ## Abstract
 
-In the ruled two-player 52-card game of Cheat (penalty card, 200-play cap) we measure what
-lying costs over 121 policy cells: an 11-point conditional lie rate crossed with an 11-point
-fixed call probability `c` for the challenger, 20,000 games per cell on shared deals, with 95%
-confidence intervals. The challenger is a behavioural opponent that calls with probability
-`c`; it is not a rational or Bayesian one. The value of maximal lying relative to honesty is
-551.4 mb/game higher against a challenger that calls 10% of the time than against one that
-calls 90% (`I` = 551.4 mb, 95% CI 530.2 to 573.1; n = 50 evaluation blocks, 10,000 games per
-cell; 1000 mb = 1 game). Lying is nonetheless pure downside: the premium over honesty is
-negative at all 110 cells with `lambda > 0`, every interval excluding zero. The EV-maximising
-lie rate is the honest corner 0.0 at all 11 call probabilities, so the interior-optimum
-hypothesis is a null and the asymmetry is corner-degenerate. Secondary: a CFR+ profile of a
-177,060-information-set abstraction is exploitable by at least 0.97 mb/game, a lower bound,
-not a certificate.
+Lying is never beneficial in the ruled two-player 52-card game of Cheat (penalty card,
+200-play cap): the premium over honesty is negative at all 110 policy cells
+with `lambda > 0`, every 95% interval excluding zero. We measure that premium over 121 cells:
+an 11-point conditional lie rate crossed with an 11-point fixed call probability `c`,
+20,000 games per cell on shared deals, with 95% confidence intervals. The
+challenger is a behavioural opponent that calls with probability `c`; it is not rational or
+Bayesian. The interaction is a magnitude comparison, not evidence that lying helps at a
+low `c`: the value of maximal lying relative to honesty is 551.4 mb/game higher against a
+challenger that calls 10% of the time than against one that calls 90% (`I` = 551.4 mb, 95% CI
+530.2 to 573.1; n = 50 evaluation blocks, 10,000 games per cell; 1000 mb = 1 game). The
+EV-maximising lie rate is the honest corner 0.0 at all 11 call probabilities, so the
+interior-optimum hypothesis is a null and the asymmetry corner-degenerate. Secondary: a
+CFR+ profile of a 177,060-information-set abstraction is exploitable by at least 0.97 mb/game,
+a lower bound, not a certificate.
 
 ## 1. Introduction
 
@@ -278,8 +279,9 @@ decisions use `SeedSequence([master_seed, 5501, cell_id, block])`, and blocks ar
 cell id regardless of worker count. The byte-identical claim covers `surface.csv`,
 `cost_curve.csv` and `convergence.csv`. `make verify` reruns one grid cell from the committed
 seeds, checks the surface hash, and recomputes the H1 cells, every H3 `D(c)`, the H2 counts and
-the H4 gap. Three documentation defects are recorded in `IMPROVEMENTS.md`: the report's stale "Phase A artifact run" sentence, f6's "over-lying minus under-lying"
-title over one-sided numbers, and a grid histogram binned only to 16 plays.
+the H4 gap. `make report` regenerates the figures from the committed summaries; the only
+remaining defect is the mis-binned `play_length.csv` grid histogram, which no figure uses
+(`IMPROVEMENTS.md`).
 
 ## 9. Conclusion
 

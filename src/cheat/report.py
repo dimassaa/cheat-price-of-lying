@@ -142,7 +142,7 @@ lie rate and the challenger's call probability?</h1>
 <strong>Cells:</strong> {manifest.get('n_cells', 'n/a')} (121 grid cells plus one H4 cell).
 <strong>Games/cell:</strong> {config.get('n_blocks')} blocks &times; {config.get('deals_per_block')} deals &times; 2 seats.</p>
 <div class="note">
-<p>This is a Phase A artifact run. The headline object is the fully crossed 11 x 11
+<p>This is the {mode} campaign artifact run. The headline object is the fully crossed 11 x 11
 full-game simulation. The challenger is a <strong>behavioural opponent</strong> that calls with
 a fixed probability <code>c</code>; it has no belief, no posterior and no learning. No claim is
 made about a rational challenger, an optimal call probability, or an equilibrium of the
@@ -175,8 +175,8 @@ mean {_fmt(profile.get('play_length', {}).get('mean'), 1)}, median
 <h2>Cost of deviating in lie rate</h2>
 <table><thead><tr><th>c</th><th>lambda* (training)</th><th>delta</th><th>D(c) mb</th>
 <th>one-sided</th></tr></thead><tbody>{cost_rows}</tbody></table>
-{img('f6_asymmetry.png', 'Over-lying and under-lying costs',
-     'D(c) at a normalised 0.2 rate change; bands are 95% paired bootstrap intervals over evaluation blocks. A corner lambda* gives a one-sided number and is dropped from the pooled mean.')}
+{img('f6_asymmetry.png', 'One-sided cost of over-lying from the honest corner',
+     'D(c) = 2000 x [EV(0,c) - EV(0.1,c)] in mb/game (1000 mb = 1 game): the one-sided cost of raising the lie rate by one grid step from the honest corner lambda* = 0, rescaled to the 0.2 reference change. All 11 c levels have a corner optimum, so the two-sided over/under contrast is undefined and no c is pooled. Points are means over n = 50 evaluation blocks (10,000 games per cell); bands are 95% paired block-bootstrap intervals (10,000 resamples), and every band excludes zero.')}
 
 <h2>Secondary CFR+ arm</h2>
 <table><thead><tr><th>strategy</th><th>achieved iteration</th><th>G (mb)</th>
@@ -197,8 +197,8 @@ mean {_fmt(profile.get('play_length', {}).get('mean'), 1)}, median
 <h2>Engine validation and play length</h2>
 {img('f7_engine_validation.png', 'Engine validation',
      'Exact tree value versus sampled value for uniform, average and current profiles on the reduced game; error bars are one standard error.')}
-{img('f8_play_length.png', 'Play length and cap mass',
-     'Play-length histogram for the full-game grid and the CFR average profile, and the mean cap mass per call probability. Cap mass and play length are properties of the rule variant: they are reported per cell and never gate or filter a cell.')}
+{img('f8_play_length.png', 'Per-cell play length and cap mass',
+     'Left: per-cell mean play length (plays per game) for all 121 full-game grid cells, 20,000 games per cell, cap 200 plays; points are cells and the line is the unweighted mean of the 11 lie rates at each c. Right: mean cap mass (fraction of games reaching the 200-play cap) over the same 11 cells per c. Both are descriptive properties of the rule variant: no confidence interval is estimated, and no cell is gated or filtered.')}
 
 <h2>Degeneracy gate</h2>
 <p>Preregistered G1-G3: {gate_line}.</p>

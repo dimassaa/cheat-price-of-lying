@@ -8,15 +8,16 @@ response surface with 95% CIs, and a lower bound on an abstraction's exploitabil
 
 ## Headline
 
-Relative to honesty, maximal lying is **551.4 mb/game less costly** against a challenger
-that calls 10% of the time than against one that calls 90% (`I` = 551.4 mb/game, 95% CI
-530.2 to 573.1; n = 50 evaluation blocks, 10,000 games per cell; 1000 mb = 1 game).
+Lying is **never beneficial** in this design: the premium over honesty is negative at every
+one of the 110 cells with `lambda_param > 0`, and every 95% interval excludes zero (n = 50
+evaluation blocks, 10,000 games per cell; 1000 mb = 1 game). The interaction below is a
+magnitude comparison, not evidence that lying pays at a low call probability: maximal lying
+is 551.4 mb/game less costly against a challenger that calls 10% of the time than against
+one that calls 90% (`I` = 551.4 mb/game, 95% CI 530.2 to 573.1).
 
-The shape is the result. The premium over honesty is negative at every one of the 110
-cells with `lambda_param > 0`, and every 95% interval excludes zero: in this behavioural
-family lying is pure downside. Its price is not monotone in the call probability either:
-the cost of maximal lying rises from 148.8 mb/game at `c = 0` to 1973.4 mb/game at
-`c = 0.5` and falls back to 1558.2 mb/game at `c = 1`.
+The shape is the result. The cost of maximal lying is not monotone in the call probability:
+it rises from 148.8 mb/game at `c = 0` to 1973.4 mb/game at `c = 0.5` and falls back to
+1558.2 mb/game at `c = 1`.
 
 The interior-optimum hypothesis (H2) is a **null**: the EV-maximising lie rate on the
 training blocks is the honest corner `lambda*(c) = 0.0` at all 11 call probabilities, so

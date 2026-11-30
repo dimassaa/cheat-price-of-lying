@@ -281,12 +281,11 @@ liar to -493.1 mb at `c = 0.3`; against `lambda = 1` it holds the liar to -1000.
   961.2 (SE 3.06); CFR current 962.61 vs 963.0 (SE 3.10). The full-game engine and the
   reduced solver agree on the shared fixture.
 - `decisive.csv`: as in Experiment 5.
-- `play_length.csv`: the CFR average-profile histogram sums to 20,000 and is used for f8's
-  right-hand data. The `full_grid` histogram in this file is **incomplete**: it bins only
-  lengths 0-16, so games beyond the reduced cap are dropped and it contains 3 games in
-  total. Per-cell play-length statistics in `surface.csv` are the authoritative full-game
-  values; no headline number uses the grid histogram. The defect and its fix are recorded
-  in `IMPROVEMENTS.md`.
+- `play_length.csv`: the CFR average-profile histogram sums to 20,000. The `full_grid`
+  histogram in this file is **incomplete**: it bins only lengths 0-16, so games beyond the
+  reduced cap are dropped and it contains 3 games in total. No figure uses it: f8 plots the
+  authoritative per-cell statistics from `surface.csv` instead. No headline number uses the
+  grid histogram. The defect and its deferred pipeline fix are recorded in `IMPROVEMENTS.md`.
 
 ## Play length and cap mass
 
@@ -333,15 +332,14 @@ surface and is reported as such. No cap-mass threshold gates the campaign.
 4. **`manifest.max_plays = 16` is the reduced-game cap.** The full-game 200-play cap is in
    the config digest. Effect: reporting-only; no number changes. The results file states
    both caps explicitly.
-5. **`play_length.csv` grid histogram is incomplete** (0-16 bins, 3 games). Effect: f8's
-   left panel is not evidence about full-game play length; `surface.csv` per-cell
-   statistics are used instead. No EV, interaction, H2, H3, H4 or CFR number uses this
-   histogram. Deferred fix in `IMPROVEMENTS.md`.
-6. **`reports/index.html` still carries the generator's "Phase A artifact run" sentence**
-   although the manifest records mode `full`, and f6's panel title says "over-lying minus
-   under-lying" while the plotted numbers are all one-sided corner costs. Effect: the
-   report's prose and two figure titles need regeneration; the numeric content is correct.
-   Recorded in `IMPROVEMENTS.md`; the docs and the article use the corrected wording.
+5. **`play_length.csv` grid histogram is incomplete** (0-16 bins, 3 games). Effect: f8 no
+   longer uses it and plots the `surface.csv` per-cell statistics instead; no EV, interaction,
+   H2, H3, H4 or CFR number uses this histogram. **Figure fixed in the docs pass; the CSV
+   binning fix is deferred until the next full run** (`IMPROVEMENTS.md`).
+6. **Report prose and f6 title are regenerated.** The report's "Phase A artifact run"
+   sentence now names the actual `mode`, and f6 is titled and captioned as the one-sided
+   corner cost it plots. Both generator strings were corrected and `make report` rerun; the
+   numeric content is unchanged.
 7. **Gate G2 passes with exactly 3 distinct signatures**, one more than the threshold, and
    the signatures differ only in trailing deadbanded zeros. Effect: disclosed as a narrow
    margin; the gate was not tuned. G3's power is limited by design and its pass is not
